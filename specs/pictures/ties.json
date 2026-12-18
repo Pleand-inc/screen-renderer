@@ -1,0 +1,282 @@
+[
+  {
+    "requirement": "The first pictures of a screen come from one load",
+    "scenario": "A screen that did not change",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_did_not_change_is_loaded_once_for_all_looks"
+  },
+  {
+    "requirement": "The first pictures of a screen come from one load",
+    "scenario": "A change in one look alone",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_change_in_one_look_is_told_in_that_look_alone"
+  },
+  {
+    "requirement": "The first pictures of a screen come from one load",
+    "scenario": "A part that only a load in another look draws",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "what_only_a_load_in_another_look_draws_is_not_compared"
+  },
+  {
+    "requirement": "A first picture is taken when the page rests",
+    "scenario": "A word that changes shortly after the load",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_first_picture_holds_a_word_that_is_written_shortly_after_the_load"
+  },
+  {
+    "requirement": "A first picture is taken when the page rests",
+    "scenario": "A word that comes with a request",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_first_picture_holds_a_word_that_comes_with_a_request"
+  },
+  {
+    "requirement": "A first picture is taken when the page rests",
+    "scenario": "A font that comes late",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_first_picture_shows_a_font_that_comes_late"
+  },
+  {
+    "requirement": "A first picture is taken when the page rests",
+    "scenario": "A screen that takes another word after its width changed",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_first_picture_holds_a_word_that_is_written_after_the_width_changed"
+  },
+  {
+    "requirement": "A first picture is taken when the page rests",
+    "scenario": "A page that never rests",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_page_that_never_rests_gives_its_first_picture_after_five_seconds"
+  },
+  {
+    "requirement": "A picture shows no caret and no animation under way",
+    "scenario": "A caret and an animation",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_picture_shows_no_caret_and_each_animation_at_its_end"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "A difference in one load alone",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_difference_of_one_load_alone_is_no_change"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "Differences in two places",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "differences_at_two_places_at_two_loads_are_no_change"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "A screen that rests late",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_rests_late_is_taken_at_rest_and_soon_after"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "Two pictures that agree before the screen changes",
+    "kind": "test",
+    "path": "src/resting.rs",
+    "name": "a_picture_is_taken_when_three_in_a_row_agree"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "A picture that changes every 200 ms",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_takes_another_color_every_200_ms_is_taken_with_the_last"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "A screen that never rests",
+    "kind": "test",
+    "path": "src/resting.rs",
+    "name": "the_twelfth_picture_is_taken_when_no_three_in_a_row_agree"
+  },
+  {
+    "requirement": "A difference is told only when a second load shows it",
+    "scenario": "A new screen that rests late",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_new_screen_that_rests_late_is_taken_at_rest_in_each_look"
+  },
+  {
+    "requirement": "What is told of a change comes from the second load",
+    "scenario": "A screen that chooses its content by the width at its load",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "what_is_told_of_a_change_comes_from_the_load_in_its_look"
+  },
+  {
+    "requirement": "A part that differs at each load is told apart from a change",
+    "scenario": "A number that the server writes anew",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_value_that_the_server_writes_anew_is_told_apart_from_a_change"
+  },
+  {
+    "requirement": "A part that differs at each load is told apart from a change",
+    "scenario": "A screen that had not come to rest at the first load",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_had_not_come_to_rest_at_its_first_load_is_told_as_changed"
+  },
+  {
+    "requirement": "A part that differs at each load is told apart from a change",
+    "scenario": "A change that is the same at each load",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_change_that_is_the_same_at_each_load_takes_two_loads"
+  },
+  {
+    "requirement": "A part changes when its points differ enough to be seen",
+    "scenario": "A thin line",
+    "kind": "test",
+    "path": "src/points.rs",
+    "name": "a_thin_line_changes_by_more_than_8_steps_of_one_color"
+  },
+  {
+    "requirement": "A part changes when its points differ enough to be seen",
+    "scenario": "Many faint points",
+    "kind": "test",
+    "path": "src/points.rs",
+    "name": "faint_points_change_a_square_when_they_are_more_than_half_of_it"
+  },
+  {
+    "requirement": "A part changes when its points differ enough to be seen",
+    "scenario": "Faint points at the edge",
+    "kind": "test",
+    "path": "src/points.rs",
+    "name": "faint_points_of_a_square_that_the_edge_cuts_are_no_change"
+  },
+  {
+    "requirement": "A part changes when its points differ enough to be seen",
+    "scenario": "A screen that became higher",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "what_a_higher_screen_has_more_is_a_change"
+  },
+  {
+    "requirement": "Changed squares that are near make one part",
+    "scenario": "Squares that are near and far",
+    "kind": "test",
+    "path": "src/points.rs",
+    "name": "squares_with_one_between_make_one_part_and_with_two_they_make_two"
+  },
+  {
+    "requirement": "Changed squares that are near make one part",
+    "scenario": "A line that moves what stands below it",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_line_that_moves_what_stands_below_it_makes_one_change"
+  },
+  {
+    "requirement": "The same change of several places is one change",
+    "scenario": "A word of a menu",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_word_of_a_menu_is_one_change_in_each_look_that_draws_it_in_its_own_way"
+  },
+  {
+    "requirement": "The same change of several places is one change",
+    "scenario": "One change at several places",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "the_same_change_at_several_places_is_one"
+  },
+  {
+    "requirement": "The same change of several places is one change",
+    "scenario": "Two changes on one screen",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "two_changes_on_one_screen_are_two"
+  },
+  {
+    "requirement": "Both builds see the same clock and the same chance",
+    "scenario": "A screen that shows the time and random numbers",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "both_builds_see_the_same_clock_and_the_same_chance"
+  },
+  {
+    "requirement": "Both builds see the same clock and the same chance",
+    "scenario": "A clock that goes on",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "the_clock_of_a_page_goes_on"
+  },
+  {
+    "requirement": "A screen that cannot be compared is named and does not end the run",
+    "scenario": "Each reason",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_cannot_be_compared_is_named_with_its_reason"
+  },
+  {
+    "requirement": "A screen that cannot be compared is named and does not end the run",
+    "scenario": "A screen that is too high in one look",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_is_too_high_in_one_look_is_compared_in_the_other"
+  },
+  {
+    "requirement": "A screen that cannot be compared is named and does not end the run",
+    "scenario": "A screen that is white in one build",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_became_white_is_a_change"
+  },
+  {
+    "requirement": "A screen that cannot be compared is named and does not end the run",
+    "scenario": "A new screen that is white",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_new_screen_that_is_white_is_not_told_as_new"
+  },
+  {
+    "requirement": "A screen that cannot be compared is named and does not end the run",
+    "scenario": "A page that is not found",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_page_that_is_not_found_is_compared"
+  },
+  {
+    "requirement": "A page that gives no picture is loaded once more",
+    "scenario": "A picture at the second asking",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_gives_a_picture_at_its_second_load_is_compared"
+  },
+  {
+    "requirement": "A page that gives no picture is loaded once more",
+    "scenario": "A screen that never gives a picture",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_screen_that_never_gives_a_picture_is_named"
+  },
+  {
+    "requirement": "A page that gives no picture is loaded once more",
+    "scenario": "A picture that is late",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "a_picture_that_is_late_but_in_time_takes_no_other_load"
+  },
+  {
+    "requirement": "A page that gives no picture is loaded once more",
+    "scenario": "More pages than ten",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "ten_pages_without_a_picture_are_borne_and_eleven_end_the_run"
+  }
+]

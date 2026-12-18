@@ -770,6 +770,28 @@ mod tests {
     }
 
     #[test]
+    fn a_layout_counts_in_what_it_holds_where_it_moved_something_that_is_seen() {
+        let section = |padding: &str| {
+            let place = at((100, 100), (300, 300));
+            styled(placed(element(None, "div", ""), place), "padding", padding)
+        };
+        let line = |text: &str, top| placed(element(Some(0), "p", text), at((top, 100), (100, 10)));
+        let of = |padding: &str, top| [section(padding), line("a", top), line("b", 350)];
+        let found = differences_between(&of("0px", 110), &of("60px", 170));
+        assert_eq!(told(&found), [seen(Kind::Style, "div", "padding")]);
+        let counts = |top| found[0].counts_for(&at((top, 100), (24, 24)));
+        assert!(counts(100) && counts(170) && !counts(250) && !counts(350));
+        let of = |padding: &str, top| {
+            let mut empty = line("", top);
+            empty.tag = "div".to_string();
+            let held = placed(element(Some(1), "p", "c"), at((350, 100), (100, 10)));
+            [section(padding), empty, held]
+        };
+        let found = differences_between(&of("0px", 110), &of("60px", 170));
+        assert!(!found[0].counts_for(&at((110, 100), (24, 24))));
+    }
+
+    #[test]
     fn a_color_of_text_counts_only_for_an_element_that_shows_one_and_a_background_for_each() {
         let part = at((0, 0), (24, 24));
         let with_a_picture = |style: &str, value: &str| {

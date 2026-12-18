@@ -62,6 +62,13 @@ impl Answer {
         }
     }
 
+    pub fn to_download() -> Self {
+        Self {
+            headers: "content-disposition: attachment; filename=list.csv\r\n".to_string(),
+            ..Self::of("text/csv", b"a,b".to_vec())
+        }
+    }
+
     pub fn sent_on_to(address: &str) -> Self {
         Self {
             headers: format!("location: {address}\r\n"),

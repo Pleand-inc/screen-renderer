@@ -35,6 +35,16 @@ jobs:
         run: node code-checks/scripts/find-comments.ts
       - name: Fail when a workflow runs on another runner or saves a cache that no push starts
         run: node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04
+      - name: Fail when the code has another format
+        run: cargo fmt --check
+      - name: Build with the versions of the lock file
+        run: cargo build --locked --all-targets
+      - name: Fail when the lint finds something in the code
+        run: node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml
+      - name: Run the tests with the engine
+        env:
+          SCREEN_RENDERER_WITHOUT_A_SANDBOX: "1"
+        run: cargo test --locked
       - name: Build spec-units
         working-directory: spec-units
         run: cargo build --release --locked

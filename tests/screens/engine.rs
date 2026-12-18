@@ -261,6 +261,50 @@ fn the_engine_listens_on_no_port_and_connects_to_the_two_apps_alone() {
     assert!(apps.iter().all(|(seen, _)| seen.exists()));
 }
 
+#[cfg(target_os = "macos")]
+fn what_appears_of(pids: &[String]) -> String {
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/screens/what-appears.js");
+    let listed = Command::new("osascript")
+        .args(["-l", "JavaScript", script])
+        .args(pids)
+        .output()
+        .unwrap();
+    assert!(listed.status.success());
+    String::from_utf8(listed.stdout).unwrap().trim().to_string()
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_taken() {
+    let folder = folder_of("appears");
+    let body = "<p>asks</p><script>
+        navigator.geolocation.getCurrentPosition(() => {}, () => {});
+        navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => {});
+        Notification.requestPermission();
+        </script>";
+    let app = || App::that_answers(move |_| Answer::page(body).after(1000));
+    let trial = Trial::of(app(), app()).on(&["/1", "/2", "/3", "/4"]);
+    let nothing = what_appears_of(&[]);
+    let finder = Command::new("pgrep")
+        .args(["-x", "Finder"])
+        .output()
+        .unwrap();
+    let finder = String::from_utf8(finder.stdout).unwrap().trim().to_string();
+    assert!(finder.is_empty() || what_appears_of(&[finder]).contains(" 1 "));
+    let mut run = started(&mut comparing(&folder, &trial.request()));
+    let mut looked = 0;
+    while run.try_wait().unwrap().is_none() {
+        let pids = pids_of_the_engines_of(&folder);
+        if !pids.is_empty() {
+            let pids = [children_of(&pids), pids].concat();
+            assert_eq!(what_appears_of(&pids), nothing);
+            looked += 1;
+        }
+    }
+    assert!(run.wait().unwrap().success());
+    assert!(looked > 1, "{looked}");
+}
+
 #[test]
 fn an_engine_that_ends_at_its_start_is_told_with_what_it_said() {
     let folder = folder_of("no-sandbox");

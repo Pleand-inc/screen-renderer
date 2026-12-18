@@ -23,18 +23,25 @@ Non-Goals:
 | Part | What it does |
 | --- | --- |
 | `main.rs` | Reads the words of the call, prints, and gives the status |
+| `lib.rs` | One comparison from the request to the folder |
 | `request.rs` | The request as a type, and what it refuses |
+| `unfinished.rs` | The folder that a run writes into, which gets its name at the end, and what a killed run left |
 | `engine/archive.rs` | The version, the four archives with their SHA-256, the download and the unpacking |
 | `engine/pipe.rs` | Starts the engine and speaks with it, one message at a time |
-| `page.rs` | One page: its context, its cookies, its look, its load, its rest and its picture |
-| `page.js` | What runs inside the page: the clock, the random numbers, the rest, the elements and the places of words |
-| `points.rs` | Two pictures: the squares that changed, the parts, and the cuts |
+| `engine/traffic.rs` | What the events of the engine tell of a page: its load, its requests, its status |
+| `engine/base64.rs` | Reads a picture out of an answer |
+| `page/mod.rs`, `page/questions.rs` | One page: its context, its cookies, its look, its load, its rest and its picture, and the messages for them |
+| `page/same_for_both_builds.js` | What runs in a page before it: the clock and the random numbers |
+| `page/reader.js` | What is asked of a page: whether it rests, its elements and the places of words |
+| `resting.rs` | When three pictures in a row agree |
+| `screen.rs` | One screen: its first, second and third load, and what they show |
+| `run.rs` | Shares the screens among the engines, and what a screen without a picture costs |
+| `place.rs`, `points.rs` | Two pictures: the squares that changed, the parts, and the cuts |
 | `elements.rs` | Two trees of elements: the pairs and the differences |
 | `words.rs` | Two texts: the words that changed, and the same word without its particle |
-| `run.rs` | Shares the screens among the engines, and confirms a difference |
-| `materials.rs` | Gathers what was found, numbers it and writes the folder |
+| `materials/` | Gathers what was found, numbers it and writes the folder |
 
-`points.rs`, `elements.rs` and `words.rs` know neither the engine nor a file. They take values and give values, and hold most of the rules, so most scenarios are tested without an engine.
+`points.rs`, `elements.rs`, `words.rs` and `resting.rs` know neither the engine nor a file. They take values and give values, and hold most of the rules, so many scenarios are tested without an engine.
 
 ## Decisions
 
@@ -62,7 +69,7 @@ Non-Goals:
 
 - Reason: `--host-resolver-rules` with `MAP * ^NOTFOUND` and an exception for the host of each app refused another name and another IP address. Run.
 - Cost: another port of the same host is reached. An app may ask its own server there.
-- That the rule also holds back what the engine asks by itself was not run. The build shows it with the list of the connections of the engine.
+- The rule also holds back what the engine asks by itself: a test lists the connections of the engine and of its processes while pictures are taken, and finds those to the two apps alone.
 
 ### One load gives the pictures of all looks
 
@@ -95,6 +102,28 @@ Non-Goals:
 - Reason: the facts on the other screens hold, and the caller knows whether one that is missing matters.
 - Rejected: to leave out such a screen in silence. An agent would take it for unchanged.
 
+### The second pictures of both builds are taken in turn
+
+- Reason: three pictures that agree have 250 ms between them. While one build waits, the picture of the other is taken.
+- Cost: two pages are open at once in each lane.
+
+### What does not fit is told of the innermost element
+
+- Reason: an element that stands out of its card also makes the card wider than its place, and the card around that one. The facts name the one that has to be changed.
+- An overflow of one pixel counts as none, since widths are rounded to whole pixels.
+
+### A layout counts for the parts that it moved
+
+- Reason: the gap of a list explains why the rows stand elsewhere, though they lie inside the list. A layout that moved nothing in a part does not explain that part.
+
+### The same change is found by the points that differ, not by its part
+
+- Reason: a part lies on squares of 24 pixels, so one mark at three places gave parts of three sizes. The exact box of the points that differ is the same at each place.
+
+### What a killed run left may outlive the next run
+
+- The next run clears a folder whose lock is free. Run: when a run was killed within about 8 ms of its start of `curl`, the lock was still held at the start of the next run in 6 of 300 trials, and in none of 180 when it was killed later. The run after that clears the folder.
+
 ### The clock and the random numbers are the same in both builds
 
 - Reason: a date, a greeting by the hour or a random example would be told as a change of the branch.
@@ -123,6 +152,8 @@ Non-Goals:
 
 - The rules of `points.rs`, `elements.rs`, `words.rs`, `request.rs` and `materials.rs` with values, without an engine.
 - What an engine shows with pages of the tests, which a small server in the tests gives out on 127.0.0.1.
+- `specs/<name>/ties.json` names the test of each scenario.
+- The windows, the programs of the Dock and the questions of macOS with a script that lists them, in a test that runs on macOS alone. The script is also given a program that stands in the Dock, so that a list that finds nothing fails.
 - `cargo mutants` on the files of rules: a change that no test notices gets a test, or its reason stands here.
 - The waits of 60 seconds with a wait that the test sets.
 
@@ -177,4 +208,8 @@ Dropped:
 
 - None.
 
-Not searched: what the lists above added.
+Not searched: what the lists above added, and what the build showed to be missing and was written into the specs after the approval:
+
+- An answer that is no page, such as a file to download, is named as not compared.
+- An overflow of one pixel counts as none, and an overflow is told of the innermost element.
+- A difference of the layout counts for a part in which it moved something.

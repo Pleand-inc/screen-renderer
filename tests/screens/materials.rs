@@ -483,6 +483,26 @@ fn a_text_that_is_higher_than_its_box_does_not_overflow() {
 }
 
 #[test]
+fn a_text_that_is_one_pixel_wider_than_its_box_does_not_overflow() {
+    let of = |one: u32, two: u32| {
+        let line = |inner: u32| {
+            format!(
+                "<p style='width: 200px'><i style='display: block; width: {inner}px'>text {inner}</i></p>"
+            )
+        };
+        format!("{}{}", line(one), line(two))
+    };
+    let told = told_of("one-pixel", &of(200, 200), &of(201, 202));
+    let overflows = told.materials.differences.iter();
+    let overflows = overflows.filter(|one| one.kind == "overflow");
+    let overflows = overflows.map(|one| (one.named[0].text.as_str(), values(one)));
+    assert_eq!(
+        overflows.collect::<Vec<_>>(),
+        [("text 202", pair("0", "2"))]
+    );
+}
+
+#[test]
 fn what_does_not_fit_in_a_new_screen_is_told_with_its_look() {
     let body = "<style>.card { width: 400px } b { display: block; width: 100px } @media (max-width: 400px) { .card { width: 59px } }</style><div class=card><b>1,200</b></div>";
     let mut trial = Trial::of_bodies("", body).in_looks(&[WIDE, NARROW]);

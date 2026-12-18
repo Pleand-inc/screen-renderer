@@ -201,12 +201,12 @@ Each load SHALL begin at the instant of the clock at which the run began, go on 
 
 ### Requirement: A screen that cannot be compared is named and does not end the run
 
-In a look, the tool SHALL compare no screen whose answer has a status of 500 or more in a build, that shows points of one color alone in each build in which it stands, or that is higher than the height of the look. It SHALL name each in `materials.json` with its address, its scene, the look, the build and the reason, and go on with its other looks and with the other screens.
+In a look, the tool SHALL compare no screen whose answer has a status of 500 or more in a build, or is no page, such as a file to download, that shows points of one color alone in each build in which it stands, or that is higher than the height of the look. It SHALL name each in `materials.json` with its address, its scene, the look, the build and the reason, and go on with its other looks and with the other screens.
 
 #### Scenario: Each reason
 
-- **WHEN** one screen answers with 500 in the build after, one is white in both builds, one is 5,000 pixels high in a look of 4,000, and a fourth changes a word
-- **THEN** the first three are named with their address, scene, look, build and reason, where the build of the second is both, and the change of the fourth is told
+- **WHEN** one screen answers with 500 in the build after, one is white in both builds, one is 5,000 pixels high in a look of 4,000, one answers with a file to download in both builds, and a fifth changes a word
+- **THEN** the first four are named with their address, scene, look, build and reason, where the build of the second is both, and the change of the fifth is told
 
 #### Scenario: A screen that is too high in one look
 

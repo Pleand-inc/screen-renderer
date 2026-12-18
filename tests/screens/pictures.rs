@@ -1,9 +1,8 @@
 #![cfg(test)]
 
-use std::env;
 use std::fs::OpenOptions;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::support::app::{Answer, App, Asked};
 use crate::support::told::Told;
@@ -400,6 +399,31 @@ fn the_same_change_at_several_places_is_one() {
 }
 
 #[test]
+fn a_word_of_a_menu_is_one_change_in_each_look_that_draws_it_in_its_own_way() {
+    let names = (1..=20)
+        .map(|number| format!("/{number}"))
+        .collect::<Vec<_>>();
+    let addresses = names.iter().map(String::as_str).collect::<Vec<_>>();
+    let app = |word: &str| {
+        let menu = format!(
+            "<style>nav {{ width: 200px; padding: 20px }} @media (width < 600px) {{ nav {{ background: #eef }} }}</style><nav>{word}</nav>"
+        );
+        let body = |name: &str| format!("{menu}<p style='margin-top: 200px'>Screen {name}</p>");
+        let bodies = addresses.iter().map(|name| (*name, body(name)));
+        let bodies = bodies.collect::<Vec<_>>();
+        let pages = bodies.iter().map(|(name, body)| (*name, body.as_str()));
+        App::of_pages(&pages.collect::<Vec<_>>())
+    };
+    let told = Trial::of(app("Goods"), app("Wares"))
+        .on(&addresses)
+        .in_looks(&[WIDE, NARROW])
+        .told("menu");
+    let changes = told.materials.changes.iter();
+    let screens = changes.map(|change| change.screens).collect::<Vec<_>>();
+    assert_eq!(screens, [20, 20]);
+}
+
+#[test]
 fn two_changes_on_one_screen_are_two() {
     let of = |word: &str, color: &str| {
         format!("<p>{word}</p><p style='margin-top: 400px; color: {color}'>A line at the foot</p>")
@@ -415,16 +439,8 @@ fn both_builds_see_the_same_clock_and_the_same_chance() {
     );
     let begun = Instant::now();
     let minute = || {
-        env::temp_dir()
-            .metadata()
-            .map(|_| {
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_secs()
-                    / 60
-            })
-            .unwrap()
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        now.as_secs() / 60
     };
     let first = minute();
     let told = Trial::of_bodies("<p>-</p>", &body).told("clock");
@@ -460,13 +476,14 @@ fn a_screen_that_cannot_be_compared_is_named_with_its_reason() {
             "/broken" => Answer::page("<p>Broken").with_status(status),
             "/white" => Answer::page(""),
             "/high" => Answer::page("<p>high</p><div style='height: 5000px'></div>"),
+            "/file" => Answer::to_download(),
             _ => Answer::page(&format!("<p>{word}</p>")),
         })
     };
     let look = WIDE.replace("900", "4000");
     let trial = Trial::of(app("one", 200), app("two", 500))
         .in_looks(&[&look])
-        .on(&["/broken", "/white", "/high", "/word"]);
+        .on(&["/broken", "/white", "/high", "/file", "/word"]);
     let told = trial.told("reasons");
     let named = told.materials.not_compared.iter().map(|one| {
         assert_eq!((one.scene.as_str(), one.look.as_str()), ("plain", "wide"));
@@ -482,7 +499,8 @@ fn a_screen_that_cannot_be_compared_is_named_with_its_reason() {
         [
             ("/broken", "after", "status", Some(500)),
             ("/white", "both", "oneColor", None),
-            ("/high", "both", "tooHigh", None)
+            ("/high", "both", "tooHigh", None),
+            ("/file", "both", "noPage", None)
         ]
     );
     assert_eq!(texts_after(&told), ["two"]);

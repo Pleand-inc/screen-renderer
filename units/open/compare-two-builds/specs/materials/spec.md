@@ -105,7 +105,7 @@ The tool SHALL read no element inside an `svg`, a frame or a shadow root, and no
 
 ### Requirement: The materials tell what is wider than its place
 
-An element overflows by the pixels by which its content is wider than its box, or by which it stands out of the element around it on the left or on the right, whichever is more. `materials.json` SHALL tell an `overflow` that is another one than before, with both numbers. An element that is new, and each element of a screen that is new, counts as one that did not overflow. The height is not measured.
+An element overflows by the pixels by which its content is wider than its box, or by which it stands out of the element around it on the left or on the right, whichever is more. One pixel counts as none, and the content of an element that holds one that overflows is not measured, so that the innermost is told. `materials.json` SHALL tell an `overflow` that is another one than before, with both numbers. An element that is new, and each element of a screen that is new, counts as one that did not overflow. The height is not measured.
 
 #### Scenario: A new button that does not fit
 
@@ -116,6 +116,11 @@ An element overflows by the pixels by which its content is wider than its box, o
 
 - **WHEN** a text is 41 pixels wider than its box in both builds and takes another color, and another that was 12 pixels wider fits after the change
 - **THEN** the color of the first is told and no `overflow` of it, and an `overflow` from 12 to 0 of the second
+
+#### Scenario: One pixel
+
+- **WHEN** a text becomes one pixel wider than its box, and another two
+- **THEN** an `overflow` from 0 to 2 is told of the second, and none of the first
 
 #### Scenario: A text that is higher than its box
 
@@ -150,7 +155,7 @@ The lines of a text are broken when they are three or more and hold at most 2 ch
 
 Each change SHALL name the differences of the elements whose box before or after meets its part, each with the place of the element before and after; an element that is new has no place before, and one that is gone none after. The change SHALL name the screens on which no difference counts for its part. Two kinds of differences do not count for a part:
 
-- a difference of the layout, the size or the overflow of an element that holds others, for a part that lies in its box or reaches up to 24 pixels out of it, since it only moves what the element holds
+- a difference of the layout, the size or the overflow of an element that holds others, for a part that lies in its box or reaches up to 24 pixels out of it, since it only moves what the element holds. A difference of the layout does count where it moved something: where an element inside stands at another place or in another size than before that shows a text or holds no other
 - a difference of the color of the text or of its type, for an element that shows no text
 
 #### Scenario: Two changes on one screen
@@ -172,6 +177,11 @@ Each change SHALL name the differences of the elements whose box before or after
 
 - **WHEN** a section takes another width, and one changed part reaches 24 pixels out of it and another 25
 - **THEN** the width counts for the second part alone
+
+#### Scenario: A layout that moved one of two parts
+
+- **WHEN** the padding of a section changes and moves one line in it, and not a second line in it that is placed on its own
+- **THEN** the padding counts for a part at the first line, before and after, and not for one at the second
 
 #### Scenario: Colors of an element without a text
 
