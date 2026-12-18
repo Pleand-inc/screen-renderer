@@ -28,12 +28,6 @@ const LONGEST_UNREST: Duration = Duration::from_secs(5);
 
 const BEFORE_ANOTHER_TRY: Duration = Duration::from_millis(50);
 
-const BETWEEN_PICTURES: Duration = Duration::from_millis(250);
-
-const MOST_PICTURES: u32 = 12;
-
-const PICTURES_THAT_AGREE: u32 = 3;
-
 const LONGEST_WAY_TO_AN_APP: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]
@@ -85,6 +79,7 @@ pub struct Page {
     frame: String,
 }
 
+#[derive(Debug, Eq, PartialEq)]
 pub struct Taken {
     pub bytes: Vec<u8>,
     pub is_too_high: bool,
@@ -316,7 +311,7 @@ impl Camera {
         value.ok_or_else(|| Failure::Script(format!("`{call}` gave nothing")))
     }
 
-    fn rest(&mut self, page: &Page) -> Result<(), Failure> {
+    pub fn rest(&mut self, page: &Page) -> Result<(), Failure> {
         let limit = Instant::now() + LONGEST_UNREST;
         loop {
             let left = limit.saturating_duration_since(Instant::now()).as_millis();
@@ -327,7 +322,7 @@ impl Camera {
                     if Instant::now() < limit =>
                 {
                     let moment = Instant::now() + BEFORE_ANOTHER_TRY;
-                    self.line.wait_until(moment).map_err(Failure::Engine)?;
+                    self.wait_until(moment)?;
                 }
                 Err(failure) => return Err(failure),
             }
@@ -345,7 +340,7 @@ impl Camera {
         Ok(())
     }
 
-    fn shot(&mut self, page: &Page, look: &Look) -> Result<Taken, Failure> {
+    pub fn picture(&mut self, page: &Page, look: &Look) -> Result<Taken, Failure> {
         let stilled = self.evaluated::<Stilled>(page, "still()")?;
         let capture = Capture {
             format: "png".to_string(),
@@ -365,19 +360,8 @@ impl Camera {
         })
     }
 
-    pub fn first_picture(&mut self, page: &Page, look: &Look) -> Result<Taken, Failure> {
-        self.rest(page)?;
-        self.shot(page, look)
-    }
-
-    pub fn resting_picture(&mut self, page: &Page, look: &Look) -> Result<Taken, Failure> {
-        self.rest(page)?;
-        let mut next = Instant::now();
-        the_one_at_rest(|| {
-            self.line.wait_until(next).map_err(Failure::Engine)?;
-            next = Instant::now() + BETWEEN_PICTURES;
-            self.shot(page, look)
-        })
+    pub fn wait_until(&mut self, moment: Instant) -> Result<(), Failure> {
+        self.line.wait_until(moment).map_err(Failure::Engine)
     }
 
     pub fn facts(&mut self, page: &Page, visit: &Visit) -> Result<Facts, Failure> {
@@ -405,61 +389,5 @@ impl Camera {
         };
         let closed = self.ask_the_engine::<Nothing>("Target.disposeBrowserContext", context);
         closed.map(|Nothing {}| ())
-    }
-}
-
-fn the_one_at_rest(mut take: impl FnMut() -> Result<Taken, Failure>) -> Result<Taken, Failure> {
-    let mut last = take()?;
-    let mut agreeing = 1;
-    for _ in 1..MOST_PICTURES {
-        let next = take()?;
-        agreeing = if next.bytes == last.bytes {
-            agreeing + 1
-        } else {
-            1
-        };
-        last = next;
-        if agreeing == PICTURES_THAT_AGREE {
-            break;
-        }
-    }
-    Ok(last)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Failure, Taken, the_one_at_rest};
-
-    fn taken_of(pictures: &str) -> (usize, char) {
-        let mut asked = 0;
-        let taken = the_one_at_rest(|| {
-            asked += 1;
-            let picture = pictures.as_bytes().get(asked - 1);
-            let picture = picture.copied().ok_or(Failure::NotAPicture)?;
-            Ok(Taken {
-                bytes: vec![picture],
-                is_too_high: false,
-            })
-        });
-        (asked, taken.unwrap().bytes[0].into())
-    }
-
-    #[test]
-    fn a_picture_is_taken_when_three_in_a_row_agree() {
-        assert_eq!(taken_of("aaa"), (3, 'a'));
-        assert_eq!(taken_of("aabbb"), (5, 'b'));
-        assert_eq!(taken_of("abcabcccc"), (8, 'c'));
-    }
-
-    #[test]
-    fn the_twelfth_picture_is_taken_when_no_three_in_a_row_agree() {
-        assert_eq!(taken_of("aabbaabbaabbbbb"), (12, 'b'));
-        assert_eq!(taken_of("abababababab"), (12, 'b'));
-    }
-
-    #[test]
-    fn a_picture_that_is_not_given_ends_the_taking() {
-        let taken = the_one_at_rest(|| Err(Failure::NotAPicture));
-        assert!(taken.is_err());
     }
 }

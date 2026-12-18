@@ -242,9 +242,7 @@ impl Run {
     }
 
     fn titles_of(&self, number: usize) -> Sides<Option<String>> {
-        let mut compared = self.compared.iter();
-        let compared = compared.find(|compared| compared.number == number);
-        compared.map_or_else(Sides::default, |compared| {
+        self.compared_at(number).map_or_default(|compared| {
             let Sides { before, after } = &compared.facts;
             Sides {
                 before: before.as_ref().map(|facts| facts.title.clone()),
@@ -253,11 +251,19 @@ impl Run {
         })
     }
 
+    fn compared_at(&self, number: usize) -> Option<&Compared> {
+        let place = self
+            .compared
+            .partition_point(|compared| compared.number < number);
+        let compared = self.compared.get(place);
+        compared.filter(|compared| compared.number == number)
+    }
+
     fn changed_at(&self, taken: Taken) -> Option<&Changed> {
-        let mut changed = self.all_changed();
-        changed
-            .find(|(at, _)| *at == taken)
-            .map(|(_, changed)| changed)
+        match self.compared_at(taken.screen)?.looks.get(taken.look)? {
+            Seen::Changed(changed) => Some(changed),
+            Seen::Same | Seen::Unfit(_) | Seen::Alone(_) => None,
+        }
     }
 
     fn change(&self, number: usize, (group, numbers): (&Group, &Numbered)) -> Option<Change> {

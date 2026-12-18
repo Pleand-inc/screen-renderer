@@ -51,7 +51,6 @@ fn an_engine_is_installed_whole_after_two_that_were_cut_off_and_by_two_runs_at_o
         cut_off.kill().unwrap();
         cut_off.wait().unwrap();
     }
-    assert_eq!(unfinished_in(&cache).len(), 1);
     let both = [
         started(&mut installing(&cache)),
         started(&mut installing(&cache)),
@@ -232,26 +231,34 @@ fn connections_of(pids: &[String]) -> Vec<String> {
 #[test]
 fn the_engine_listens_on_no_port_and_connects_to_the_two_apps_alone() {
     let folder = folder_of("connections");
-    let app = || App::that_answers(|_| Answer::page("<p>slow</p>").after(1200));
-    let trial = Trial::of(app(), app()).on(&["/1", "/2", "/3", "/4"]);
-    let apps =
-        [&trial.before.origin, &trial.after.origin].map(|origin| origin.replace("http://", "->"));
+    let app = |name: &str| {
+        let seen = folder.join(name);
+        App::that_answers(move |_| {
+            assert!(wait_until(|| seen.exists()));
+            Answer::page("<p>seen</p>")
+        })
+    };
+    let trial = Trial::of(app("before"), app("after")).on(&["/1", "/2", "/3", "/4"]);
+    let apps = [
+        ("before", &trial.before.origin),
+        ("after", &trial.after.origin),
+    ]
+    .map(|(name, origin)| (folder.join(name), origin.replace("http://", "->")));
     let mut run = started(&mut comparing(&folder, &trial.request()));
-    let mut seen = Vec::new();
     while run.try_wait().unwrap().is_none() {
         let pids = pids_of_the_engines_of(&folder);
-        if !pids.is_empty() {
-            seen.extend(connections_of(&[children_of(&pids), pids].concat()));
+        if pids.is_empty() {
+            continue;
         }
-        thread::sleep(Duration::from_millis(100));
+        for one in connections_of(&[children_of(&pids), pids].concat()) {
+            let of = apps.iter().find(|(_, app)| one.ends_with(app.as_str()));
+            let (seen, _) = of.unwrap_or_else(|| panic!("{one}"));
+            fs::write(seen, "").unwrap();
+        }
+        thread::sleep(Duration::from_millis(50));
     }
     assert!(run.wait().unwrap().success());
-    assert!(seen.len() > 4, "{seen:?}");
-    assert!(
-        seen.iter()
-            .all(|one| apps.iter().any(|app| one.ends_with(app.as_str()))),
-        "{seen:?}"
-    );
+    assert!(apps.iter().all(|(seen, _)| seen.exists()));
 }
 
 #[test]

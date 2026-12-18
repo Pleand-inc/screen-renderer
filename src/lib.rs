@@ -5,6 +5,7 @@ mod page;
 mod place;
 mod points;
 mod request;
+mod resting;
 mod run;
 mod screen;
 mod unfinished;

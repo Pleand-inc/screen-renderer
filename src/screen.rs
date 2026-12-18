@@ -3,6 +3,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -15,7 +16,10 @@ use crate::points::{
     self, Picture, Size, Squares, look_of, parts_of, squares_that_differ, what_differs_in,
 };
 use crate::request::{Cookie, Look, Screen};
+use crate::resting::Resting;
 use crate::words::{runs_that_changed, words_of};
+
+const BETWEEN_PICTURES: Duration = Duration::from_millis(250);
 
 const FIRST_STATUS_OF_A_FAULT: u32 = 500;
 
@@ -288,7 +292,7 @@ impl Studio {
                 differences,
             })
         };
-        self.camera.close(opened.page).map_err(&fault)?;
+        self.close(opened.page, build)?;
         Ok((seen, Some(facts)))
     }
 
@@ -297,11 +301,11 @@ impl Studio {
         fs::write(&path, bytes).map_err(|cause| Failure::NotKept(path, cause))
     }
 
-    fn open_at_rest(
+    fn open(
         &mut self,
         (job, look): (&Job, usize),
         build: Build,
-    ) -> Result<Result<Opened, Reason>, Fault> {
+    ) -> Result<Result<Page, Reason>, Fault> {
         let fault = build.page_fault();
         let visit = self.visit(job, build);
         let Some(look) = self.looks.get(look) else {
@@ -312,16 +316,65 @@ impl Studio {
             opened => opened.map_err(&fault)?,
         };
         if let Some(reason) = self.camera.status_of(&page).and_then(reason_of_the_status) {
-            self.camera.close(page).map_err(&fault)?;
+            self.close(page, build)?;
             return Ok(Err(reason));
         }
-        let taken = self.camera.resting_picture(&page, look).map_err(&fault)?;
-        Ok(Ok(Opened {
-            page,
-            picture: Picture::read(&taken.bytes).map_err(build.picture_fault())?,
-            bytes: taken.bytes,
-            is_too_high: taken.is_too_high,
-        }))
+        Ok(Ok(page))
+    }
+
+    fn close(&mut self, page: Page, build: Build) -> Result<(), Fault> {
+        self.camera.close(page).map_err(build.page_fault())
+    }
+
+    fn at_rest(&mut self, pages: Vec<(Build, Page)>, look: usize) -> Result<Vec<Opened>, Fault> {
+        let mut restings = Vec::new();
+        let mut next = Instant::now();
+        for (build, page) in &pages {
+            self.camera.rest(page).map_err(build.page_fault())?;
+            next = Instant::now() + BETWEEN_PICTURES;
+            restings.push(Resting::begun_with(self.take((*build, page), look)?));
+        }
+        while restings.iter().any(|resting| !resting.is_over()) {
+            for (resting, (build, page)) in restings.iter_mut().zip(&pages) {
+                let waited = self.camera.wait_until(next);
+                waited.map_err(build.page_fault())?;
+                if !resting.is_over() {
+                    resting.add(self.take((*build, page), look)?);
+                }
+            }
+            next = Instant::now() + BETWEEN_PICTURES;
+        }
+        let taken = restings.into_iter().map(Resting::picture).zip(pages);
+        taken
+            .map(|(taken, (build, page))| {
+                Ok(Opened {
+                    page,
+                    picture: Picture::read(&taken.bytes).map_err(build.picture_fault())?,
+                    bytes: taken.bytes,
+                    is_too_high: taken.is_too_high,
+                })
+            })
+            .collect()
+    }
+
+    fn take(&mut self, (build, page): (Build, &Page), look: usize) -> Result<Taken, Fault> {
+        let no_look = || page::Failure::Script("there is no such look".to_string());
+        let look = self.looks.get(look).ok_or_else(no_look);
+        let taken = look.and_then(|look| self.camera.picture(page, look));
+        taken.map_err(build.page_fault())
+    }
+
+    fn open_at_rest(
+        &mut self,
+        (job, look): (&Job, usize),
+        build: Build,
+    ) -> Result<Result<Opened, Reason>, Fault> {
+        let page = match self.open((job, look), build)? {
+            Ok(page) => page,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let mut opened = self.at_rest(vec![(build, page)], look)?;
+        Ok(opened.pop().ok_or(Reason::NoPicture))
     }
 
     fn first_load(&mut self, job: &Job, build: Build) -> Result<First, page::Failure> {
@@ -337,10 +390,13 @@ impl Studio {
             self.camera.close(page)?;
             return Ok(First::Unfit(reason));
         }
-        let mut taken = vec![self.camera.first_picture(&page, look)?];
-        for look in self.looks.iter().skip(1) {
-            self.camera.dress(&page, look)?;
-            taken.push(self.camera.first_picture(&page, look)?);
+        let mut taken = Vec::new();
+        for (number, look) in self.looks.iter().enumerate() {
+            if number > 0 {
+                self.camera.dress(&page, look)?;
+            }
+            self.camera.rest(&page)?;
+            taken.push(self.camera.picture(&page, look)?);
         }
         let facts = self.camera.facts(&page, &visit)?;
         self.camera.close(page)?;
@@ -417,17 +473,21 @@ impl Studio {
         firsts: &Sides<Picture>,
     ) -> Result<Seen, Fault> {
         let unfit = |build, reason| Ok(Seen::Unfit(vec![Unfit { build, reason }]));
-        let before = match self.open_at_rest(of, Build::Before)? {
-            Ok(opened) => opened,
+        let before = match self.open(of, Build::Before)? {
+            Ok(page) => page,
             Err(reason) => return unfit(Builds::Before, reason),
         };
-        let after = match self.open_at_rest(of, Build::After)? {
-            Ok(opened) => opened,
+        let after = match self.open(of, Build::After)? {
+            Ok(page) => page,
             Err(reason) => {
-                let closed = self.camera.close(before.page);
-                closed.map_err(Build::Before.page_fault())?;
+                self.close(before, Build::Before)?;
                 return unfit(Builds::After, reason);
             }
+        };
+        let pages = vec![(Build::Before, before), (Build::After, after)];
+        let mut opened = self.at_rest(pages, of.1)?.into_iter();
+        let (Some(before), Some(after)) = (opened.next(), opened.next()) else {
+            return unfit(Builds::Both, Reason::NoPicture);
         };
         let seen = match unfit_in_both(&before, &after) {
             Some(unfit) => Seen::Unfit(vec![unfit]),
@@ -442,10 +502,8 @@ impl Studio {
                 ),
             )?,
         };
-        let closed = self.camera.close(before.page);
-        closed.map_err(Build::Before.page_fault())?;
-        let closed = self.camera.close(after.page);
-        closed.map_err(Build::After.page_fault())?;
+        self.close(before.page, Build::Before)?;
+        self.close(after.page, Build::After)?;
         Ok(seen)
     }
 
