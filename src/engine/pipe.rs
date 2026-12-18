@@ -1,0 +1,365 @@
+use std::collections::BTreeMap;
+use std::fmt;
+use std::fs::{self, File};
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdout, Command, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::engine::traffic::{Event, Traffic};
+
+const PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT: &str =
+    r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
+
+const FLAGS: [&str; 14] = [
+    "--remote-debugging-pipe",
+    "--no-first-run",
+    "--hide-scrollbars",
+    "--mute-audio",
+    "--force-color-profile=srgb",
+    "--disable-lcd-text",
+    "--font-render-hinting=none",
+    "--disable-background-networking",
+    "--disable-background-timer-throttling",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-component-update",
+    "--disable-default-apps",
+    "--disable-sync",
+];
+
+const LONGEST_END: Duration = Duration::from_secs(2);
+
+const BETWEEN_LOOKS_AT_THE_END: Duration = Duration::from_millis(5);
+
+#[derive(Debug)]
+pub enum Failure {
+    NotStarted(io::Error),
+    EndedAtItsStart(String),
+    Ended,
+    NotTold(io::Error),
+    Late,
+    Stopped,
+    Refused(String),
+    NotUnderstood(serde_json::Error),
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotStarted(cause) => write!(formatter, "the engine cannot be started: {cause}"),
+            Self::EndedAtItsStart(said) => write!(
+                formatter,
+                "the engine ended at its start. Where the system gives it no sandbox, `--no-sandbox` starts it without one. It said:\n{said}"
+            ),
+            Self::Ended => formatter.write_str("the engine ended"),
+            Self::NotTold(cause) => write!(formatter, "the engine hears nothing: {cause}"),
+            Self::Late => formatter.write_str("the engine gave no answer in time"),
+            Self::Stopped => formatter.write_str("the run was stopped"),
+            Self::Refused(cause) => write!(formatter, "the engine refused: {cause}"),
+            Self::NotUnderstood(cause) => {
+                write!(
+                    formatter,
+                    "the engine gave another answer than expected: {cause}"
+                )
+            }
+        }
+    }
+}
+
+pub enum Incoming {
+    Said { engine: u32, text: Vec<u8> },
+    Ended { engine: u32 },
+    Stop,
+}
+
+pub struct Start {
+    pub program: PathBuf,
+    pub hosts: Vec<String>,
+    pub without_a_sandbox: bool,
+}
+
+impl Start {
+    fn flags(&self, profile: &Path) -> Vec<String> {
+        let reached = self.hosts.iter().map(|host| format!(", EXCLUDE {host}"));
+        let rules = format!("MAP * ^NOTFOUND{}", reached.collect::<String>());
+        let mut flags = FLAGS.map(str::to_string).to_vec();
+        flags.push(format!("--user-data-dir={}", profile.display()));
+        flags.push(format!("--host-resolver-rules={rules}"));
+        if self.without_a_sandbox {
+            flags.push("--no-sandbox".to_string());
+        }
+        flags
+    }
+}
+
+pub struct Inbox {
+    pub sender: Sender<Incoming>,
+    pub receiver: Receiver<Incoming>,
+}
+
+pub struct Engine {
+    child: Child,
+    said: PathBuf,
+    number: u32,
+    asked: u64,
+    traffic: BTreeMap<String, Traffic>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Question<Params> {
+    id: u64,
+    method: String,
+    params: Params,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Heading {
+    id: Option<u64>,
+    session_id: Option<String>,
+    error: Option<Refusal>,
+}
+
+#[derive(Deserialize)]
+struct Answer<Content> {
+    result: Content,
+}
+
+#[derive(Deserialize)]
+pub struct Nothing {}
+
+#[derive(Serialize)]
+struct Dialog {
+    accept: bool,
+}
+
+fn hand_on(from: ChildStdout, engine: u32, sender: &Sender<Incoming>) {
+    let mut from = BufReader::new(from);
+    loop {
+        let mut text = Vec::new();
+        let is_whole = from.read_until(0, &mut text).is_ok() && text.pop() == Some(0);
+        let incoming = if is_whole {
+            Incoming::Said { engine, text }
+        } else {
+            Incoming::Ended { engine }
+        };
+        if sender.send(incoming).is_err() || !is_whole {
+            return;
+        }
+    }
+}
+
+fn number_of_the_next(folder: &Path) -> io::Result<u32> {
+    let mut number = 0;
+    for entry in fs::read_dir(folder)? {
+        entry?;
+        number += 1;
+    }
+    Ok(number)
+}
+
+impl Engine {
+    pub fn started(start: &Start, folder: &Path, inbox: &Inbox) -> Result<Self, Failure> {
+        let number = number_of_the_next(folder).map_err(Failure::NotStarted)?;
+        let folder = folder.join(number.to_string());
+        fs::create_dir(&folder).map_err(Failure::NotStarted)?;
+        let said = folder.join("said");
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT])
+            .arg(&start.program)
+            .args(start.flags(&folder.join("profile")))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(File::create(&said).map_err(Failure::NotStarted)?)
+            .spawn()
+            .map_err(Failure::NotStarted)?;
+        if let Some(from) = child.stdout.take() {
+            let sender = inbox.sender.clone();
+            thread::spawn(move || hand_on(from, number, &sender));
+        }
+        Ok(Self {
+            child,
+            said,
+            number,
+            asked: 0,
+            traffic: BTreeMap::new(),
+        })
+    }
+
+    pub fn said(&self) -> String {
+        match fs::read_to_string(&self.said) {
+            Ok(said) => said.trim().to_string(),
+            Err(cause) => format!("what it said cannot be read: {cause}"),
+        }
+    }
+
+    pub fn end(&mut self) -> Result<(), Failure> {
+        drop(self.child.stdin.take());
+        let limit = Instant::now() + LONGEST_END;
+        while Instant::now() < limit {
+            if self
+                .child
+                .try_wait()
+                .map_err(Failure::NotStarted)?
+                .is_some()
+            {
+                return Ok(());
+            }
+            thread::sleep(BETWEEN_LOOKS_AT_THE_END);
+        }
+        self.child.kill().map_err(Failure::NotStarted)?;
+        self.child.wait().map_err(Failure::NotStarted)?;
+        Ok(())
+    }
+
+    pub fn traffic_of(&mut self, session: &str) -> &mut Traffic {
+        self.traffic.entry(session.to_string()).or_default()
+    }
+
+    pub fn forget(&mut self, session: &str) {
+        self.traffic.remove(session);
+    }
+
+    fn send(&mut self, question: &impl Serialize) -> Result<(), Failure> {
+        let mut text = serde_json::to_vec(question).map_err(Failure::NotUnderstood)?;
+        text.push(0);
+        let to = self.child.stdin.as_mut().ok_or(Failure::Ended)?;
+        to.write_all(&text).map_err(Failure::NotTold)
+    }
+}
+
+pub struct Line {
+    pub engine: Engine,
+    pub inbox: Inbox,
+}
+
+impl Line {
+    pub fn hear_until(&mut self, deadline: Instant) -> Result<Vec<u8>, Failure> {
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.inbox.receiver.recv_timeout(left) {
+                Ok(Incoming::Stop) | Err(RecvTimeoutError::Disconnected) => {
+                    return Err(Failure::Stopped);
+                }
+                Err(RecvTimeoutError::Timeout) => return Err(Failure::Late),
+                Ok(Incoming::Said { engine, text }) if engine == self.engine.number => {
+                    self.note(&text)?;
+                    return Ok(text);
+                }
+                Ok(Incoming::Ended { engine }) if engine == self.engine.number => {
+                    return Err(Failure::Ended);
+                }
+                Ok(Incoming::Said { .. } | Incoming::Ended { .. }) => {}
+            }
+        }
+    }
+
+    pub fn wait_until(&mut self, moment: Instant) -> Result<(), Failure> {
+        loop {
+            match self.hear_until(moment) {
+                Ok(_) => {}
+                Err(Failure::Late) => return Ok(()),
+                Err(failure) => return Err(failure),
+            }
+        }
+    }
+
+    fn note(&mut self, text: &[u8]) -> Result<(), Failure> {
+        let Some((session, event)) = Event::read(text).map_err(Failure::NotUnderstood)? else {
+            return Ok(());
+        };
+        if matches!(event, Event::DialogOpened) {
+            self.engine.asked += 1;
+            let question = Question {
+                id: self.engine.asked,
+                method: "Page.handleJavaScriptDialog".to_string(),
+                params: Dialog { accept: false },
+                session_id: Some(session),
+            };
+            return self.engine.send(&question);
+        }
+        self.engine.traffic_of(&session).note(event);
+        Ok(())
+    }
+}
+
+pub struct Asking {
+    pub method: String,
+    pub session: Option<String>,
+    pub deadline: Instant,
+}
+
+impl Line {
+    pub fn ask<Content: DeserializeOwned>(
+        &mut self,
+        asking: &Asking,
+        params: impl Serialize,
+    ) -> Result<Content, Failure> {
+        self.engine.asked += 1;
+        let id = self.engine.asked;
+        self.engine.send(&Question {
+            id,
+            method: asking.method.clone(),
+            params,
+            session_id: asking.session.clone(),
+        })?;
+        loop {
+            let text = self.hear_until(asking.deadline)?;
+            let heading =
+                serde_json::from_slice::<Heading>(&text).map_err(Failure::NotUnderstood)?;
+            if heading.id != Some(id) || heading.session_id != asking.session {
+                continue;
+            }
+            if let Some(refusal) = heading.error {
+                return Err(Failure::Refused(refusal.message));
+            }
+            let answer = serde_json::from_slice::<Answer<Content>>(&text);
+            return answer
+                .map(|answer| answer.result)
+                .map_err(Failure::NotUnderstood);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Path, PathBuf, Start};
+
+    #[test]
+    fn the_engine_is_started_without_its_sandbox_only_when_it_is_asked_for() {
+        let mut start = Start {
+            program: PathBuf::new(),
+            hosts: vec!["127.0.0.1".to_string(), "localhost".to_string()],
+            without_a_sandbox: false,
+        };
+        let flags = start.flags(Path::new("/profile"));
+        assert!(!flags.contains(&"--no-sandbox".to_string()));
+        for flag in [
+            "--mute-audio",
+            "--user-data-dir=/profile",
+            "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
+        ] {
+            assert!(flags.contains(&flag.to_string()), "{flag}");
+        }
+        start.without_a_sandbox = true;
+        assert!(
+            start
+                .flags(Path::new("/profile"))
+                .contains(&"--no-sandbox".to_string())
+        );
+    }
+}
