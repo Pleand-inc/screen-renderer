@@ -24,6 +24,16 @@ impl Place {
             && other.top < self.foot()
     }
 
+    pub fn joined(&self, other: &Self) -> Self {
+        let (top, left) = (self.top.min(other.top), self.left.min(other.left));
+        Self {
+            top,
+            left,
+            width: self.right().max(other.right()) - left,
+            height: self.foot().max(other.foot()) - top,
+        }
+    }
+
     pub fn lies_within(&self, other: &Self, reach: i64) -> bool {
         self.left >= other.left - reach
             && self.top >= other.top - reach

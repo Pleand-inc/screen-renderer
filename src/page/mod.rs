@@ -391,6 +391,13 @@ impl Camera {
         self.evaluated(page, &format!("pressable({names})"))
     }
 
+    pub fn elements_of_the_pressable(
+        &mut self,
+        page: &Page,
+    ) -> Result<Vec<Option<usize>>, Failure> {
+        self.evaluated(page, "elementsOfThePressable()")
+    }
+
     pub fn middle_of(&mut self, page: &Page, pressable: usize) -> Result<Middle, Failure> {
         self.evaluated(page, &format!("middleOf({pressable})"))
     }

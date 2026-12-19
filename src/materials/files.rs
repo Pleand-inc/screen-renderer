@@ -69,7 +69,12 @@ impl Folder {
 
     pub fn filled(&self, materials: Materials) -> Result<Materials, Failure> {
         let mut materials = materials;
-        self.remove_all_but(&names_of_the_pictures(&materials))?;
+        for hover in &mut materials.hovers {
+            self.place(hover)?;
+        }
+        let mut kept = names_of_the_pictures(&materials);
+        kept.extend(names_of_the_hovers(&materials.hovers));
+        self.remove_all_but(&kept)?;
         for change in &mut materials.changes {
             self.cut(change)?;
         }

@@ -36,19 +36,8 @@ pub fn groups_of_hovers(answers: impl IntoIterator<Item = (Spot, Answer)>) -> Ve
 
 fn around(hover: &hover::Hover) -> Place {
     let element = hover.element.place;
-    let Some(points) = &hover.points else {
-        return element;
-    };
-    let (top, left) = (
-        element.top.min(points.place.top),
-        element.left.min(points.place.left),
-    );
-    Place {
-        top,
-        left,
-        width: element.right().max(points.place.right()) - left,
-        height: element.foot().max(points.place.foot()) - top,
-    }
+    let points = hover.points.as_ref();
+    points.map_or(element, |points| element.joined(&points.place))
 }
 
 fn named(number: usize, folder: &str) -> States {
@@ -156,7 +145,7 @@ impl RunOfOneBuild {
         pages
     }
 
-    fn hovers(&self) -> Vec<Hover> {
+    pub fn hovers(&self) -> Vec<Hover> {
         let all = self.all_drawn().flat_map(|((screen, look), drawn)| {
             let hovers = drawn.hovers.iter().enumerate();
             hovers.map(move |(hover, one)| {
@@ -196,14 +185,14 @@ impl RunOfOneBuild {
         told.collect()
     }
 
-    fn not_hovered(&self) -> Vec<NotHovered> {
+    pub fn not_hovered(&self) -> Vec<NotHovered> {
         let all = self.all_drawn().flat_map(|((screen, look), drawn)| {
             drawn.not_hovered.iter().map(move |one| NotHovered {
                 element: one.element.clone(),
                 screen: self.shown(screen),
                 look: self.name_of_the_look(look),
                 reason: one.reason,
-                build: None,
+                build: one.build,
             })
         });
         all.collect()

@@ -6,13 +6,16 @@ mod time;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::elements::{self, Named, Sides, Told};
+use crate::hover::compared::Pointed;
+use crate::place::Place;
 use crate::request::{Look, Request, Screen};
 use crate::screen::{Alone, Build, Changed, Compared, Seen, name_of_a_picture, texts_of};
 use crate::words::{ChangedWord, changed_words};
 use facts::{
     Change, Counting, Cuts, Difference, DiffersAtEachLoad, EndedElsewhere, Files, Materials,
-    NotCompared, Page, Shown, Text, WholePicture, Word,
+    NotCompared, Page, Shown, State, Text, WholePicture, Word,
 };
+use hovers::RunOfOneBuild;
 use time::written_out;
 
 const VERSION_OF_THE_FILE: u32 = 1;
@@ -34,11 +37,13 @@ struct Taken {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Spot {
     taken: Taken,
+    state: State,
     part: usize,
 }
 
 struct Group {
     look: usize,
+    state: State,
     spots: Vec<Spot>,
 }
 
@@ -63,6 +68,15 @@ struct Numbered {
 struct Gathered {
     texts: BTreeSet<(String, Sides<String>)>,
     changes: BTreeSet<usize>,
+}
+
+fn cuts_of(number: usize, part: Place) -> Cuts {
+    Cuts {
+        before: format!("cuts/{number}-before.png"),
+        after: format!("cuts/{number}-after.png"),
+        place: part,
+        holds_the_part: true,
+    }
 }
 
 pub fn path_of(address: &str) -> &str {
@@ -134,22 +148,51 @@ impl Run {
         })
     }
 
-    fn groups(&self) -> Vec<Group> {
-        let mut groups = BTreeMap::<(usize, &str), Vec<Spot>>::new();
+    fn all_pointed(&self) -> impl Iterator<Item = (Taken, &Pointed)> {
+        self.compared.iter().flat_map(|compared| {
+            let screen = compared.number;
+            let looks = compared.pointed.iter().enumerate();
+            looks.map(move |(look, pointed)| (Taken { screen, look }, pointed))
+        })
+    }
+
+    fn pointed_at(&self, taken: Taken) -> Option<&Pointed> {
+        self.compared_at(taken.screen)?.pointed.get(taken.look)
+    }
+
+    fn all_parts(&self) -> Vec<(Spot, &str, Place)> {
+        let mut parts = Vec::new();
         for (taken, changed) in self.all_changed() {
-            for (number, part) in changed.parts.iter().enumerate() {
-                let spots = groups.entry((taken.look, &part.look)).or_default();
-                spots.push(Spot {
-                    taken,
-                    part: number,
-                });
-            }
+            let numbered = changed.parts.iter().enumerate();
+            parts.extend(numbered.map(|(part, one)| {
+                let state = State::Rest;
+                (Spot { taken, state, part }, one.look.as_str(), one.place)
+            }));
+        }
+        for (taken, pointed) in self.all_pointed() {
+            let numbered = pointed.changes.iter().enumerate();
+            parts.extend(numbered.map(|(part, one)| {
+                let state = State::Hover;
+                (Spot { taken, state, part }, one.look.as_str(), one.part)
+            }));
+        }
+        parts
+    }
+
+    fn groups(&self) -> Vec<Group> {
+        let mut groups = BTreeMap::<(usize, State, &str), Vec<Spot>>::new();
+        for (spot, look, _) in self.all_parts() {
+            let key = (spot.taken.look, spot.state, look);
+            groups.entry(key).or_default().push(spot);
         }
         let groups = groups.into_iter();
         let mut groups = groups
-            .map(|((look, _), spots)| Group { look, spots })
+            .map(|((look, state, _), spots)| Group { look, state, spots })
             .collect::<Vec<_>>();
-        let places = self.places_of_the_parts();
+        let parts = self.all_parts().into_iter();
+        let places = parts
+            .map(|(spot, _, place)| (spot, place))
+            .collect::<BTreeMap<_, _>>();
         groups.sort_by_key(|group| {
             let first = group.spots.first().copied();
             let place = first.and_then(|first| places.get(&first).copied());
@@ -158,16 +201,6 @@ impl Run {
             (fewer_screens, group.look, screen, place)
         });
         groups
-    }
-
-    fn places_of_the_parts(&self) -> BTreeMap<Spot, crate::place::Place> {
-        let mut places = BTreeMap::new();
-        for (taken, changed) in self.all_changed() {
-            for (part, one) in changed.parts.iter().enumerate() {
-                places.insert(Spot { taken, part }, one.place);
-            }
-        }
-        places
     }
 
     fn numbered_differences(&self) -> Numbered {
@@ -303,18 +336,15 @@ impl Run {
         };
         Some(Change {
             number,
+            state: State::Rest,
+            element: None,
             look: self.name_of_the_look(group.look),
             screens: screens.len(),
             places: group.spots.len(),
             pages: self.pages_of(&screens),
             shown: self.shown(shown.taken.screen),
             part: part.place,
-            cuts: Cuts {
-                before: format!("cuts/{number}-before.png"),
-                after: format!("cuts/{number}-after.png"),
-                place: part.place,
-                holds_the_part: true,
-            },
+            cuts: cuts_of(number, part.place),
             pictures: Sides {
                 before: picture(Build::Before),
                 after: picture(Build::After),
@@ -322,6 +352,33 @@ impl Run {
             differences: counting.collect(),
             without_a_difference: without.map(|screen| self.shown(*screen)).collect(),
             texts: texts.collect(),
+        })
+    }
+
+    fn change_under_the_pointer(&self, number: usize, group: &Group) -> Option<Change> {
+        let shown = group.spots.first()?;
+        let pointed = self.pointed_at(shown.taken)?;
+        let changed = pointed.changes.get(shown.part)?;
+        let screens = group.screens();
+        let picture = |name: &str| format!("pictures/{name}");
+        Some(Change {
+            number,
+            state: State::Hover,
+            element: Some(changed.element.clone()),
+            look: self.name_of_the_look(group.look),
+            screens: screens.len(),
+            places: group.spots.len(),
+            pages: self.pages_of(&screens),
+            shown: self.shown(shown.taken.screen),
+            part: changed.part,
+            cuts: cuts_of(number, changed.part),
+            pictures: Sides {
+                before: picture(&changed.pictures.before),
+                after: picture(&changed.pictures.after),
+            },
+            differences: Vec::new(),
+            without_a_difference: Vec::new(),
+            texts: Vec::new(),
         })
     }
 
@@ -353,6 +410,9 @@ impl Run {
     }
 
     fn texts_in(&self, spot: Spot) -> Vec<Sides<String>> {
+        if spot.state == State::Hover {
+            return Vec::new();
+        }
         let Some(changed) = self.changed_at(spot.taken) else {
             return Vec::new();
         };
@@ -424,13 +484,20 @@ impl Run {
     }
 
     fn differs_at_each_load(&self) -> Vec<DiffersAtEachLoad> {
-        let changed = self.all_changed();
-        changed
-            .filter(|(_, changed)| !changed.unsteady.is_empty())
-            .map(|(taken, changed)| DiffersAtEachLoad {
+        let mut unsteady = BTreeMap::<Taken, Vec<Place>>::new();
+        for (taken, changed) in self.all_changed() {
+            unsteady.entry(taken).or_default().extend(&changed.unsteady);
+        }
+        for (taken, pointed) in self.all_pointed() {
+            unsteady.entry(taken).or_default().extend(&pointed.unsteady);
+        }
+        unsteady
+            .into_iter()
+            .filter(|(_, places)| !places.is_empty())
+            .map(|(taken, places)| DiffersAtEachLoad {
                 screen: self.shown(taken.screen),
                 look: self.name_of_the_look(taken.look),
-                places: changed.unsteady.clone(),
+                places,
             })
             .collect()
     }
@@ -477,10 +544,22 @@ impl Run {
         let groups = self.groups();
         let numbered = self.numbered_differences();
         let changes = (1..).zip(&groups);
-        let changes = changes.filter_map(|(number, group)| self.change(number, (group, &numbered)));
+        let changes = changes.filter_map(|(number, group)| match group.state {
+            State::Rest => self.change(number, (group, &numbered)),
+            State::Hover => self.change_under_the_pointer(number, group),
+        });
         let changes = changes.collect();
         let looks: Vec<Look> = self.request.looks.clone();
         let told = (1..).zip(numbered.told);
+        let alone = RunOfOneBuild {
+            request: self.request.clone(),
+            drawn: self
+                .compared
+                .iter()
+                .map(|compared| compared.hovers.clone())
+                .collect(),
+            begun_at: self.begun_at,
+        };
         Materials {
             version: VERSION_OF_THE_FILE,
             tool: env!("CARGO_PKG_VERSION").to_string(),
@@ -500,6 +579,8 @@ impl Run {
             gone: self.alone(Build::Before),
             ended_elsewhere: self.ended_elsewhere(),
             differs_at_each_load: self.differs_at_each_load(),
+            hovers: alone.hovers(),
+            not_hovered: alone.not_hovered(),
             files: Files::default(),
         }
     }

@@ -36,6 +36,12 @@ pub fn screen(address: &str, (scene, before, after): (&str, bool, bool)) -> Stri
     )
 }
 
+pub fn hovered(screen: &str) -> String {
+    let asked = screen.replacen(" }", r#", "hover": true }"#, 1);
+    assert_ne!(asked, screen);
+    asked
+}
+
 pub fn folder_of(name: &str) -> PathBuf {
     let folder = env::temp_dir().join(format!("screen-renderer-{name}-{}", process::id()));
     if folder.exists() {
@@ -77,6 +83,13 @@ impl Trial {
     pub fn in_looks(self, looks: &[&str]) -> Self {
         Self {
             looks: looks.iter().map(ToString::to_string).collect(),
+            ..self
+        }
+    }
+
+    pub fn with_hovers(self) -> Self {
+        Self {
+            screens: self.screens.iter().map(|one| hovered(one)).collect(),
             ..self
         }
     }

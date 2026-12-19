@@ -341,6 +341,13 @@
     return names.map((name) => valueOf(styles, name));
   }
 
+  function elementsOfThePressable() {
+    return pressed.map((element) => {
+      const index = read.indexOf(element);
+      return index === -1 ? null : index;
+    });
+  }
+
   function middleOf(index) {
     const element = pressed[index];
     const { left, top, width, height } = element.getBoundingClientRect();
@@ -357,6 +364,7 @@
     places: (asked) => asked.map(placesOfWords),
     pressable,
     stylesOf,
+    elementsOfThePressable,
     middleOf,
   };
 })())

@@ -77,12 +77,8 @@ impl Work for Comparing {
             build: Builds::of(build),
             reason: Reason::NoPicture,
         };
-        let looks = studio.looks.iter();
-        Compared {
-            number: job.number,
-            facts: Sides::default(),
-            looks: looks.map(|_| Seen::Unfit(vec![unfit])).collect(),
-        }
+        let looks = studio.looks.iter().map(|_| Seen::Unfit(vec![unfit]));
+        Compared::at_rest((job.number, Sides::default()), looks.collect())
     }
 }
 

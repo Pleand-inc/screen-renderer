@@ -334,5 +334,47 @@
     "kind": "test",
     "path": "tests/screens/hovers/materials.rs",
     "name": "an_element_that_was_not_hovered_is_named_with_its_screen_its_look_and_the_reason"
+  },
+  {
+    "requirement": "A change says in which state of the screen it shows",
+    "scenario": "A change at rest",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "a_change_at_rest_holds_the_state_rest_and_no_element"
+  },
+  {
+    "requirement": "A change says in which state of the screen it shows",
+    "scenario": "A change under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "a_change_under_the_pointer_holds_its_element_and_shows_both_builds_under_the_pointer"
+  },
+  {
+    "requirement": "A change says in which state of the screen it shows",
+    "scenario": "The same points at rest and under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "the_same_points_at_rest_and_under_the_pointer_are_two_changes"
+  },
+  {
+    "requirement": "A change says in which state of the screen it shows",
+    "scenario": "One link at two places",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "one_change_under_the_pointer_at_two_places_is_one_with_the_place_of_the_screen_shown"
+  },
+  {
+    "requirement": "The materials hold the hovers that are compared with nothing",
+    "scenario": "A button that the build after adds",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "a_button_that_the_build_after_adds_is_held_among_the_hovers_alone"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "An element covered in one build",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "an_element_covered_in_one_build_is_named_with_that_build"
   }
 ]

@@ -187,5 +187,33 @@
     "kind": "test",
     "path": "tests/screens/hovers/command.rs",
     "name": "a_request_of_hovers_is_refused_for_each_fault_that_compare_refuses"
+  },
+  {
+    "requirement": "A screen of a request can ask for its hovers",
+    "scenario": "A screen that asks and two that do not",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_screen_that_asks_for_its_hovers_is_compared_under_the_pointer_and_the_others_are_not"
+  },
+  {
+    "requirement": "A screen of a request can ask for its hovers",
+    "scenario": "A look with a touch screen",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_change_under_the_pointer_is_told_in_a_look_without_a_touch_screen_alone"
+  },
+  {
+    "requirement": "A screen of a request can ask for its hovers",
+    "scenario": "A screen in the build after alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_screen_in_the_build_after_alone_has_its_hovers_drawn_and_compared_with_nothing"
+  },
+  {
+    "requirement": "A screen of a request can ask for its hovers",
+    "scenario": "A value that is no truth value",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_hover_that_is_no_truth_value_is_refused_before_anything_starts"
   }
 ]

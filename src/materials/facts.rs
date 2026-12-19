@@ -26,6 +26,8 @@ pub struct Materials {
     pub gone: Vec<Alone>,
     pub ended_elsewhere: Vec<EndedElsewhere>,
     pub differs_at_each_load: Vec<DiffersAtEachLoad>,
+    pub hovers: Vec<Hover>,
+    pub not_hovered: Vec<NotHovered>,
     pub files: Files,
 }
 
@@ -75,10 +77,20 @@ pub struct Text {
     pub places: Sides<Vec<Place>>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    Rest,
+    Hover,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Change {
     pub number: usize,
+    pub state: State,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub element: Option<Pressable>,
     pub look: String,
     pub screens: usize,
     pub places: usize,

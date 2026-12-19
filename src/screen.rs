@@ -10,6 +10,8 @@ use serde::Serialize;
 use crate::elements::{
     Difference, Element, Kind, Sides, Value, differences_between, what_does_not_fit_in,
 };
+use crate::hover::HoversOfAScreen;
+use crate::hover::compared::Pointed;
 use crate::page::{self, Camera, Facts, Page, Taken, Visit, Words};
 use crate::place::Place;
 use crate::points::{
@@ -45,7 +47,7 @@ impl Builds {
         }
     }
 
-    fn where_it_holds(before: bool, after: bool) -> Option<Self> {
+    pub fn where_it_holds(before: bool, after: bool) -> Option<Self> {
         match (before, after) {
             (true, true) => Some(Self::Both),
             (true, false) => Some(Self::Before),
@@ -167,6 +169,24 @@ pub struct Compared {
     pub number: usize,
     pub facts: Sides<Option<Facts>>,
     pub looks: Vec<Seen>,
+    pub hovers: HoversOfAScreen,
+    pub pointed: Vec<Pointed>,
+}
+
+impl Compared {
+    pub fn at_rest((number, facts): (usize, Sides<Option<Facts>>), looks: Vec<Seen>) -> Self {
+        Self {
+            number,
+            facts,
+            looks,
+            hovers: HoversOfAScreen {
+                number,
+                facts: None,
+                looks: Vec::new(),
+            },
+            pointed: Vec::new(),
+        }
+    }
 }
 
 pub struct Studio {
@@ -216,11 +236,32 @@ fn those_that_meet(parts: Vec<Place>, others: &[Place]) -> Vec<Place> {
 
 impl Studio {
     pub fn compare(&mut self, job: &Job) -> Result<Compared, Fault> {
-        match (job.screen.before, job.screen.after) {
+        let mut compared = match (job.screen.before, job.screen.after) {
             (true, true) => self.compare_both(job),
             (true, false) => self.take_alone(job, Build::Before),
             (false, true | false) => self.take_alone(job, Build::After),
+        }?;
+        let is_whole = compared
+            .looks
+            .iter()
+            .any(|seen| !matches!(seen, Seen::Unfit(_)));
+        if !job.screen.hover.0 || !is_whole {
+            return Ok(compared);
         }
+        match (job.screen.before, job.screen.after) {
+            (true, true) => {
+                let under = self.hovers_compared(job)?;
+                compared.hovers.facts.clone_from(&compared.facts.after);
+                compared.hovers.looks = under.looks;
+                compared.pointed = under.pointed;
+            }
+            (false, true) => {
+                compared.hovers = self.hovers_alone(job, Build::After)?;
+                compared.hovers.name_the_build(Builds::After);
+            }
+            (true | false, false) => {}
+        }
+        Ok(compared)
     }
 
     pub fn visit(&self, job: &Job, build: Build) -> Visit {
@@ -236,11 +277,7 @@ impl Studio {
     }
 
     fn take_alone(&mut self, job: &Job, build: Build) -> Result<Compared, Fault> {
-        let mut compared = Compared {
-            number: job.number,
-            facts: Sides::default(),
-            looks: Vec::new(),
-        };
+        let mut compared = Compared::at_rest((job.number, Sides::default()), Vec::new());
         for look in 0..self.looks.len() {
             let (seen, facts) = self.take_one_alone((job, look), build)?;
             compared.looks.push(seen);
@@ -435,11 +472,7 @@ impl Studio {
                 looks.extend(self.looks.iter().map(|_| Seen::Unfit(unfit.clone())));
             }
         }
-        Ok(Compared {
-            number: job.number,
-            facts,
-            looks,
-        })
+        Ok(Compared::at_rest((job.number, facts), looks))
     }
 
     fn compare_the_first(

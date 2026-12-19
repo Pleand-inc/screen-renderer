@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
 const LARGEST_SIDE: u32 = 16_384;
@@ -36,6 +37,37 @@ pub struct Scene {
     pub cookies: Vec<Cookie>,
 }
 
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Written {
+    Truth(bool),
+    Other(IgnoredAny),
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(try_from = "Written")]
+pub struct Asked(pub bool);
+
+#[derive(Debug)]
+pub struct NotATruth;
+
+impl fmt::Display for NotATruth {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("`hover` is neither true nor false")
+    }
+}
+
+impl TryFrom<Written> for Asked {
+    type Error = NotATruth;
+
+    fn try_from(written: Written) -> Result<Self, NotATruth> {
+        match written {
+            Written::Truth(truth) => Ok(Self(truth)),
+            Written::Other(_) => Err(NotATruth),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Screen {
@@ -43,6 +75,8 @@ pub struct Screen {
     pub scene: String,
     pub before: bool,
     pub after: bool,
+    #[serde(default)]
+    pub hover: Asked,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -179,6 +213,7 @@ fn check_the_screen(screen: &Screen, scenes: &BTreeSet<&String>) -> Result<(), F
         scene,
         before,
         after,
+        ..
     } = screen;
     if !address.starts_with('/') || address.starts_with("//") {
         return Err(Failure::NotAnAddress(address.clone()));
@@ -240,6 +275,7 @@ pub fn request_of_one_build_in(text: &str) -> Result<Request, Failure> {
         scene: screen.scene,
         before: false,
         after: true,
+        hover: Asked(false),
     };
     let request = checked(Request {
         before: one.app.clone(),

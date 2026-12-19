@@ -4,11 +4,84 @@ use std::fs;
 use std::path::Path;
 
 use crate::support::app::{Answer, App};
-use crate::support::command::{ended, hovering, pids_of_the_engines_of, wait_until};
-use crate::support::told::Drawn;
-use crate::support::{Drawing, WIDE, folder_of};
+use crate::support::command::{comparing, ended, hovering, pids_of_the_engines_of, wait_until};
+use crate::support::told::{Drawn, Told};
+use crate::support::{Drawing, NARROW, Trial, WIDE, folder_of, hovered, screen};
 
 const LINK: &str = "<style>a { color: rgb(0, 0, 255) } a:hover { color: rgb(255, 0, 0) }</style><a href=/more>More</a>";
+
+const SAME_LINK: &str = "<style>a { color: rgb(0, 0, 255) } a:hover { color: rgb(0, 0, 255) }</style><a href=/more>More</a>";
+
+fn under_the_pointer(told: &Told) -> Vec<(String, String)> {
+    let changes = told.materials.changes.iter();
+    let under = changes.filter(|change| change.state == "hover");
+    under
+        .map(|change| (change.shown.address.clone(), change.look.clone()))
+        .collect()
+}
+
+#[test]
+fn a_screen_that_asks_for_its_hovers_is_compared_under_the_pointer_and_the_others_are_not() {
+    let addresses = ["/one", "/two", "/three"];
+    let pages = addresses.map(|address| (address, SAME_LINK));
+    let after = addresses.map(|address| (address, LINK));
+    let mut trial = Trial::of(App::of_pages(&pages), App::of_pages(&after));
+    let plain = |address| screen(address, ("plain", true, true));
+    trial.screens = vec![
+        hovered(&plain("/one")),
+        plain("/two").replacen(" }", r#", "hover": false }"#, 1),
+        plain("/three"),
+    ];
+    let told = trial.told("hover-asked");
+    assert_eq!(
+        under_the_pointer(&told),
+        [("/one".to_string(), "wide".to_string())]
+    );
+    for app in [&trial.before, &trial.after] {
+        let asked = app.asked_for();
+        let count = |address: &str| asked.iter().filter(|one| *one == address).count();
+        assert_eq!((count("/two"), count("/three")), (1, 1), "{asked:?}");
+    }
+}
+
+#[test]
+fn a_change_under_the_pointer_is_told_in_a_look_without_a_touch_screen_alone() {
+    let touch = NARROW.replace("\"touch\": false", "\"touch\": true");
+    let told = Trial::of_bodies(SAME_LINK, LINK)
+        .in_looks(&[&touch, WIDE])
+        .with_hovers()
+        .told("hover-touch");
+    assert_eq!(
+        under_the_pointer(&told),
+        [("/".to_string(), "wide".to_string())]
+    );
+}
+
+#[test]
+fn a_screen_in_the_build_after_alone_has_its_hovers_drawn_and_compared_with_nothing() {
+    let mut trial = Trial::of(App::of_pages(&[]), App::of_pages(&[("/new", LINK)]));
+    trial.screens = vec![hovered(&screen("/new", ("plain", false, true)))];
+    let told = trial.told("hover-new-screen");
+    assert_eq!(told.materials.new.len(), 1);
+    assert_eq!(under_the_pointer(&told), []);
+    let hovers = told.materials.hovers.iter();
+    let held = hovers.map(|hover| (hover.element.text.as_str(), hover.shown.address.as_str()));
+    assert_eq!(held.collect::<Vec<_>>(), [("More", "/new")]);
+}
+
+#[test]
+fn a_hover_that_is_no_truth_value_is_refused_before_anything_starts() {
+    let folder = folder_of("hover-yes");
+    let cache = folder.join("cache");
+    let mut trial = Trial::of_bodies(LINK, LINK);
+    trial.screens =
+        vec![screen("/", ("plain", true, true)).replacen(" }", r#", "hover": "yes" }"#, 1)];
+    let mut command = comparing(&folder, &trial.request());
+    let ended = ended(command.env("SCREEN_RENDERER_CACHE", &cache));
+    assert_eq!(ended.status, Some(1));
+    assert!(ended.complained.contains("`hover`"), "{}", ended.complained);
+    assert!(!cache.exists() && !folder.join("out").exists());
+}
 
 fn names_in(folder: &Path) -> Vec<String> {
     let entries = fs::read_dir(folder).unwrap();

@@ -58,9 +58,11 @@ pub struct Text {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Change {
     pub number: usize,
+    pub state: String,
+    pub element: Option<Element>,
     pub look: String,
     pub screens: usize,
     pub places: usize,
@@ -191,6 +193,8 @@ pub struct Materials {
     pub gone: Vec<Alone>,
     pub ended_elsewhere: Vec<EndedElsewhere>,
     pub differs_at_each_load: Vec<DiffersAtEachLoad>,
+    pub hovers: Vec<Hover>,
+    pub not_hovered: Vec<NotHovered>,
     pub files: Files,
 }
 
