@@ -1,7 +1,6 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::thread;
-use std::time::Duration;
 
 use crate::support::app::{Answer, App};
 use crate::support::command::{
@@ -395,10 +394,8 @@ fn no_engine_runs_on_after_any_end_of_the_command() {
             }
             let status = run.wait().unwrap();
             assert_eq!(status.success(), signal.is_empty(), "{name}");
-            thread::sleep(Duration::from_secs(1));
-            assert_eq!(
-                pids_of_the_engines_of(&folder),
-                Vec::<String>::new(),
+            assert!(
+                wait_until(|| pids_of_the_engines_of(&folder).is_empty()),
                 "{name}"
             );
         })

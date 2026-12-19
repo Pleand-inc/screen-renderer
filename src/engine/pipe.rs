@@ -16,7 +16,7 @@ use crate::engine::traffic::{Event, Traffic};
 const PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT: &str =
     r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
 
-const FLAGS: [&str; 14] = [
+const FLAGS: [&str; 15] = [
     "--remote-debugging-pipe",
     "--no-first-run",
     "--hide-scrollbars",
@@ -24,6 +24,7 @@ const FLAGS: [&str; 14] = [
     "--force-color-profile=srgb",
     "--disable-lcd-text",
     "--font-render-hinting=none",
+    "--disable-partial-raster",
     "--disable-background-networking",
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
@@ -349,6 +350,7 @@ mod tests {
         let flags = start.flags(Path::new("/profile"));
         assert!(!flags.contains(&"--no-sandbox".to_string()));
         for flag in [
+            "--disable-partial-raster",
             "--mute-audio",
             "--user-data-dir=/profile",
             "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",

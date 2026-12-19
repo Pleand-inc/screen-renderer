@@ -6,7 +6,7 @@ It is made for agents. It draws with the engine of Chrome and opens no window. I
 
 ## Use
 
-It runs on macOS, and on Linux with the [packages that the engine needs](https://github.com/GoogleChromeLabs/chrome-for-testing#how-to-install-the-system-level-dependencies-required-for-archived-linux64-binaries). It needs `curl` and Rust 1.100.1 to build.
+It runs on macOS, and on Linux with the [packages that the engine needs](https://github.com/GoogleChromeLabs/chrome-for-testing#how-to-install-the-system-level-dependencies-required-for-archived-linux64-binaries). A language needs a font of the system: where there is none, its letters are drawn as boxes that look alike, and a changed word looks unchanged. The tool needs `curl`, and Rust 1.100.1 to build.
 
 ```sh
 cargo install --locked --git https://github.com/Pleand-inc/screen-renderer
@@ -93,7 +93,7 @@ git submodule update --init
 
 A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `spec-units start <name>` on the branch of the work. A pull request goes into `develop`.
 
-`SCREEN_RENDERER_WITHOUT_A_SANDBOX=1 cargo test` runs the tests on a system that gives the engine no sandbox.
+`SCREEN_RENDERER_WITHOUT_A_SANDBOX=1 cargo test` runs the tests on a system that gives the engine no sandbox. The tests need a font with Korean, such as `fonts-noto-cjk`.
 
 ## Licence
 

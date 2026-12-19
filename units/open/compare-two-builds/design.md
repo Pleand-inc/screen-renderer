@@ -102,6 +102,11 @@ Non-Goals:
 - Reason: the facts on the other screens hold, and the caller knows whether one that is missing matters.
 - Rejected: to leave out such a screen in silence. An agent would take it for unchanged.
 
+### The engine draws each page whole before its picture
+
+- Reason: with `--disable-partial-raster` off, two copies of one build compared on 659 screens told 7 changes where nothing changed, each of up to 19 points by up to 28 steps on the same three places of one kind of screen, and a second run told others. With it, three runs of the 179 screens of that kind told none, and one run without it told three again.
+- It also took less memory: at most 0.9 to 1.3 GB on those screens, where the runs without it took 1.8 to 2.2 GB. The time stayed about the same.
+
 ### The second pictures of both builds are taken in turn
 
 - Reason: three pictures that agree have 250 ms between them. While one build waits, the picture of the other is taken.
