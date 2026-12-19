@@ -41,6 +41,8 @@ jobs:
         run: cargo build --locked --all-targets
       - name: Fail when the lint finds something in the code
         run: node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml
+      - name: Put a font with Korean on the runner
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends fonts-noto-cjk
       - name: Run the tests with the engine
         env:
           SCREEN_RENDERER_WITHOUT_A_SANDBOX: "1"

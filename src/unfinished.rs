@@ -3,8 +3,11 @@ use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::process;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const ENDING: &str = ".unfinished";
+
+const STARTING: &str = ".starting";
 
 const LOCK: &str = "lock";
 
@@ -49,22 +52,39 @@ pub struct Unfinished {
     lock: File,
 }
 
-fn is_of_a_run_that_ended(folder: &Path) -> bool {
-    match File::open(folder.join(LOCK)) {
-        Ok(lock) => match lock.try_lock() {
-            Ok(()) => true,
-            Err(TryLockError::WouldBlock | TryLockError::Error(_)) => false,
-        },
-        Err(cause) => cause.kind() == ErrorKind::NotFound,
+fn or_gone(done: io::Result<()>) -> io::Result<()> {
+    match done {
+        Err(cause) if cause.kind() != ErrorKind::NotFound => Err(cause),
+        Ok(()) | Err(_) => Ok(()),
     }
 }
 
-fn cleared(folder: &Path) -> Result<(), Failure> {
-    match fs::remove_dir_all(folder) {
-        Err(cause) if cause.kind() != ErrorKind::NotFound => {
-            Err(Failure::NotCleared(folder.to_path_buf(), cause))
+fn clear_and_let_go_of_the_lock_at_last(folder: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.file_name().is_some_and(|name| name != LOCK) {
+            or_gone(fs::remove_dir_all(path))?;
         }
-        Ok(()) | Err(_) => Ok(()),
+    }
+    fs::remove_file(folder.join(LOCK))?;
+    or_gone(fs::remove_dir(folder))
+}
+
+fn clear_when_its_run_ended(folder: &Path) -> io::Result<()> {
+    let lock = match File::open(folder.join(LOCK)) {
+        Ok(lock) => lock,
+        Err(cause) if cause.kind() == ErrorKind::NotFound => {
+            return match fs::remove_dir(folder) {
+                Err(cause) if cause.kind() == ErrorKind::DirectoryNotEmpty => Ok(()),
+                removed => or_gone(removed),
+            };
+        }
+        Err(cause) => return Err(cause),
+    };
+    match lock.try_lock() {
+        Ok(()) if folder.join(LOCK).exists() => clear_and_let_go_of_the_lock_at_last(folder),
+        Ok(()) | Err(TryLockError::WouldBlock) => Ok(()),
+        Err(TryLockError::Error(cause)) => Err(cause),
     }
 }
 
@@ -73,12 +93,33 @@ fn clear_what_ended_runs_left(parent: &Path, beginning: &str) -> Result<(), Fail
     for entry in fs::read_dir(parent).map_err(not_read)? {
         let path = entry.map_err(not_read)?.path();
         let name = path.file_name().and_then(|name| name.to_str());
-        let is_one = name.is_some_and(|name| name.starts_with(beginning) && name.ends_with(ENDING));
-        if is_one && is_of_a_run_that_ended(&path) {
-            cleared(&path)?;
+        if name.is_some_and(|name| name.starts_with(beginning) && name.ends_with(ENDING)) {
+            let cleared = clear_when_its_run_ended(&path);
+            cleared.map_err(|cause| Failure::NotCleared(path, cause))?;
         }
     }
     Ok(())
+}
+
+fn made_beside(parent: &Path, name: &str) -> io::Result<(PathBuf, File)> {
+    loop {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = now.map_err(io::Error::other)?.as_nanos();
+        let own = format!("{name}.{}.{now}", process::id());
+        let starting = parent.join(format!("{own}{STARTING}"));
+        match fs::create_dir(&starting) {
+            Err(cause) if cause.kind() == ErrorKind::AlreadyExists => {}
+            Err(cause) => return Err(cause),
+            Ok(()) => {
+                let lock = File::create(starting.join(LOCK))?;
+                lock.lock()?;
+                fs::create_dir(starting.join(RESULT))?;
+                let folder = parent.join(format!("{own}{ENDING}"));
+                fs::rename(&starting, &folder)?;
+                return Ok((folder, lock));
+            }
+        }
+    }
 }
 
 impl Unfinished {
@@ -92,11 +133,7 @@ impl Unfinished {
         let not_made = |cause| Failure::NotMade(target.to_path_buf(), cause);
         fs::create_dir_all(parent).map_err(not_made)?;
         clear_what_ended_runs_left(parent, &format!("{name}."))?;
-        let folder = parent.join(format!("{name}.{}{ENDING}", process::id()));
-        fs::create_dir(&folder).map_err(not_made)?;
-        let lock = File::create(folder.join(LOCK)).map_err(not_made)?;
-        lock.lock().map_err(not_made)?;
-        fs::create_dir(folder.join(RESULT)).map_err(not_made)?;
+        let (folder, lock) = made_beside(parent, name).map_err(not_made)?;
         Ok(Self {
             target: target.to_path_buf(),
             folder,
@@ -120,9 +157,9 @@ impl Unfinished {
     }
 
     pub fn discard(self) -> Result<(), Failure> {
-        cleared(&self.folder)?;
+        let cleared = clear_and_let_go_of_the_lock_at_last(&self.folder);
         drop(self.lock);
-        Ok(())
+        cleared.map_err(|cause| Failure::NotCleared(self.folder, cause))
     }
 }
 
@@ -130,6 +167,7 @@ impl Unfinished {
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+    use std::thread;
 
     use super::{File, Path, Unfinished, process};
 
@@ -201,6 +239,26 @@ mod tests {
             names_in(&folder),
             ["changes.2.unfinished", "changes.3", "other.1.unfinished"]
         );
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn many_runs_of_one_process_at_once_each_keep_a_folder_of_their_own() {
+        let folder = folder_of_the_test("unfinished-at-once");
+        let runs = (0..16).map(|_| {
+            let target = folder.join("changes");
+            thread::spawn(move || {
+                for _ in 0..40 {
+                    let unfinished = Unfinished::beside(&target).unwrap();
+                    fs::write(unfinished.result().join("one"), "1").unwrap();
+                    unfinished.discard().unwrap();
+                }
+            })
+        });
+        for run in runs.collect::<Vec<_>>() {
+            run.join().unwrap();
+        }
+        assert_eq!(names_in(&folder), Vec::<String>::new());
         fs::remove_dir_all(folder).unwrap();
     }
 

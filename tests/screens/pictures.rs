@@ -89,7 +89,7 @@ fn what_only_a_load_in_another_look_draws_is_not_compared() {
     };
     let told = Trial::of_bodies(&of("one"), &of("two"))
         .in_looks(&[WIDE, NARROW])
-        .told("menu");
+        .told("word-of-a-menu");
     assert_eq!(told.materials.changes, []);
 }
 
