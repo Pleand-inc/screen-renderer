@@ -57,6 +57,37 @@ fn page_of(body: &str) -> App {
     App::of_pages(&[("/", body)])
 }
 
+fn loads_of_the_root(trial: &Trial) -> (usize, usize) {
+    let of = |app: &App| app.asked_for().iter().filter(|one| *one == "/").count();
+    (of(&trial.before), of(&trial.after))
+}
+
+#[test]
+fn a_screen_of_one_color_in_each_build_with_two_colors_is_named_after_one_load() {
+    let app = |color: &str| {
+        let filled = format!("<style>html {{ background: {color} }}</style>");
+        App::of_pages(&[("/", &filled), ("/word", "<p>word</p>")])
+    };
+    let trial = Trial::of(app("rgb(255, 255, 255)"), app("rgb(0, 0, 0)")).on(&["/", "/word"]);
+    let told = trial.told("two-colors");
+    let named = told.materials.not_compared.iter();
+    let named = named.map(|one| (one.address.as_str(), one.reason.as_str()));
+    assert_eq!(named.collect::<Vec<_>>(), [("/", "oneColor")]);
+    assert_eq!(loads_of_the_root(&trial), (1, 1));
+}
+
+#[test]
+fn a_difference_too_small_to_be_seen_takes_one_load() {
+    let box_of = |red: u8| {
+        format!(
+            "<p>same</p><div style='width: 10px; height: 10px; background: rgb({red}, 100, 100)'></div>"
+        )
+    };
+    let trial = Trial::of_bodies(&box_of(100), &box_of(104));
+    assert_eq!(trial.told("too-small").materials.changes, []);
+    assert_eq!(loads_of(&trial), (1, 1));
+}
+
 #[test]
 fn a_screen_that_did_not_change_is_loaded_once_for_all_looks() {
     let trial = Trial::of_bodies("<p>one</p>", "<p>one</p>").in_looks(&[WIDE, MIDDLE, NARROW]);
@@ -592,6 +623,33 @@ fn app_that_hangs_at_first(name: &str, word: &'static str) -> App {
             format!("<p>{word}</p>")
         })
     })
+}
+
+fn app_that_grows_after_its_first_load(name: &str, word: &'static str) -> App {
+    let marks = folder_of(name);
+    App::that_answers(move |asked| {
+        let grows = asked.path() == "/grows" && !is_the_first_time(&marks, asked);
+        Answer::page(&if grows {
+            "<p>high</p><div style='height: 5000px'></div>".to_string()
+        } else {
+            format!("<p>{word}</p>")
+        })
+    })
+}
+
+#[test]
+fn a_screen_that_is_too_high_at_its_second_load_alone_is_named() {
+    let trial = Trial::of(
+        app_that_grows_after_its_first_load("marks-grows-before", "one"),
+        app_that_grows_after_its_first_load("marks-grows-after", "two"),
+    );
+    let told = trial.on(&["/grows", "/word"]).told("grows");
+    let named = told.materials.not_compared.iter();
+    let named = named.map(|one| {
+        let told = (one.build.as_str(), one.reason.as_str());
+        (one.address.as_str(), told)
+    });
+    assert_eq!(named.collect::<Vec<_>>(), [("/grows", ("both", "tooHigh"))]);
 }
 
 #[test]
