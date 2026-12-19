@@ -67,22 +67,28 @@ Non-Goals:
 - The points of a hover are those that differ between the picture under the pointer and the picture at rest of the same page in the same look. Two builds differ under the pointer when those points, or what stands at them, differ by the rule of a changed part.
 - Reason: a part that differs at each load, or that changed at rest, is the same in both pictures of one page and falls out. A change at rest is told once, at rest.
 - A hover that differs is told after the pages were loaded again and the same elements hovered again, as a difference at rest is told after a second load. A hover that differs between the two loads of one build is told in `differsAtEachLoad`.
+- On that further load a pair is dropped without a word when the page did not come back to rest before its turn, or when the pair is no longer the first of its kinds. Reason: nothing was confirmed of it, and the first load already named what it could not hover.
+- A screen whose picture at rest is of one color or higher than the look has no hover in that look and is not named again. Reason: the comparison at rest names it in `notCompared`.
+- A change with the state `hover` holds no differences and no texts. Reason: those are read from the page at rest.
 
 ### Each hover starts from the page at rest
 
-- After the picture under the pointer, the pointer is moved off the page and a picture is taken. When it differs from the picture at rest, the elements of that page that are left are named in `notHovered` with the reason `page changed`.
+- After the picture under the pointer, the pointer is moved off the page and a picture is taken. When it differs from the picture at rest, the first element of each kind of that page that is left is named in `notHovered` with the reason `page changed`: those are the elements that the pointer would have been moved over.
 - Reason: what a hover leaves behind would stand in the picture of each later hover and be told as theirs.
+- A page that a hover left changed is closed, and the next look gets a new page.
 - Cost: two pictures for each hover.
 
 ### What the pointer changes is counted from the corner of the element
 
 - The points of a hover are kept as places from the upper left corner of the element. Two builds, two screens and two hovers are compared by those places.
 - Reason: an element that a change at rest moved answers the pointer as before, and the same answer of one element on many screens is one thing to tell.
+- The cuts of a change under the pointer are cut in both builds at the box of the element of the build after. Reason: the two cuts are read side by side.
 
 ### A pair is of the kind of both its elements
 
 - Two pairs are of one kind when their elements are of one kind before and of one kind after. A pair whose element left its kind in the build after is hovered by itself.
 - Reason: the element that a change made different from its neighbors is the one whose hover may have changed.
+- An element of the build after whose pair in the build before cannot be pressed is an element without a pair.
 
 ### An element whose middle is covered is named, not hovered
 
@@ -96,6 +102,12 @@ Non-Goals:
 - `hovers` holds what is drawn and compared with nothing: every kind for the call `hovers`, and for `compare` one of each kind of the elements of the build after without a pair and of a screen that stands in the build after alone. The pictures of a hover are named with the number of the hover and the state.
 - Reason: a reader of a change expects a before and an after of two builds. A hover of one build has a rest and a pointer of one build, which is another pair.
 
+### An element that was not hovered is told once
+
+- Elements that were not hovered are one when their look, their reason, their build, their tag, their text and the size of their box are the same. The one holds the count of its screens, its pages, and one screen with the place of the element on it.
+- Reason: on an app of 659 screens a row for each screen gave 14,926 rows, 3.5 MB of a file that is 184 KB at rest, and 377 of them differ in those parts. The same element stands on most screens, such as a hidden control of a form or a card that a scrolling box cuts.
+- Rejected: a row a screen, which a reader cannot read through; the kind of the element as the key, since the kind holds styles that the reader of `notHovered` is not given.
+
 ### The request of hovers is a type of its own
 
 - It holds `app`, `looks`, `scenes` and `screens`, each screen with `address` and `scene`. It refuses the parts of the request of `compare` that it does not know, as each request refuses an unknown part.
@@ -103,7 +115,7 @@ Non-Goals:
 
 ## Risks / Trade-offs
 
-- The time of a run with hovers is not measured with the tool. It is measured when the unit is built, on the app of 659 screens, and written into this design.
+- A run with hovers takes several times as long as one at rest. On an app of 659 screens in three looks, two of them without a touch screen, served by two development servers on one Mac, a comparison at rest took 567 s and the same comparison with `hover` on every screen took 4,304 s. Of its 144 changes 62 were under the pointer. A caller chooses the screens that get `hover`.
 - What appears under the pointer after a delay of the app is drawn only when it is there at rest.
 - The purpose of the spec `pictures` says that a picture shows a screen at rest. A delta holds requirements alone, so the sentence is changed by hand in the commit that files the unit.
 
@@ -111,15 +123,21 @@ Non-Goals:
 
 - The tests of the engine get pages with styles of `:hover`, served as the pages of the tests at rest are.
 - What can be pressed, the kinds and what is covered are read by the script of the page, and tested through a page of the engine.
+- Two mutants stay. `||` to `&&` where a further load is asked for (`src/hover/compared.rs`) shows only with a page that stays changed on the third load alone, and no test builds one. The guard of `--version` (`src/main.rs`) is held by a test that reads the commit from git, which the copy of the mutation run does not have.
 
 ## Scenario review
 
 One run searched 11 requirements with 32 scenarios, and returned 57 clauses, 28 clauses not shown and 12 behaviors.
 
+A second run searched the requirement "The materials name the elements that were not hovered" alone, after it was reworded so that the same element is told once, and returned 7 clauses, 2 clauses not shown and 2 behaviors.
+
 Ended: 2026-12-19T14:34:27Z
+
+Ended: 2026-12-19T20:43:21Z
 
 Cut:
 
+- Reworded "The materials name the elements that were not hovered" before the second run: elements that are the same in look, reason, build, tag, text and size are one, since a run on 659 screens gave 14,926 rows. Written: "One covered link on two screens", "Two covered links with another text", "One link in two looks, for two reasons and with two sizes". Reworded: "An element that was not hovered" names the screens and the page.
 - Split "The call hovers draws the hovers of one build": its refusals became "A request of hovers that cannot be used is refused", since drawing and refusing are two behaviors.
 - Split "A picture under the pointer is taken when the page rests again": the covered element became "An element whose middle is covered is not hovered", since they are two behaviors and the clause "not inside it" had no scenario.
 - Split "The materials hold the hovers that are compared with nothing": `notHovered` became "The materials name the elements that were not hovered", since they are two parts of the file.
@@ -152,6 +170,10 @@ Added:
 | Three alike buttons without a pair are three hovers | The first of each kind is drawn | "Three buttons that the build after adds" |
 | The same link that answers in two colors on two screens is one hover | Hovers are one by their look, their kind and their points | "One kind on two screens" |
 | An element not hovered in a comparison names no build | `notHovered` holds the build for `compare` | "An element covered in one build" |
+| What a page of an element that was not hovered holds | | "One covered link on two screens", "One link covered in another build on a second screen" |
+| Elements that differ in their build, their tag or their height are kept apart | | "Covered elements with another tag or another height", "One link covered in another build on a second screen" |
+| Two covered links of one screen that differ in a style alone are told as one, and the place of one is held | "on one screen as on several, and a screen that holds several of them is counted once"; allowed by the decision "An element that was not hovered is told once" | "Two covered links of one screen that differ in their color alone" |
+| After a hover that leaves the page changed, the other elements of a kind that was hovered, or each element of a kind that was not, are named | "the first element of each kind ... No other element of a kind is named", since the pointer is moved over one element of a kind | "A menu that stays" |
 
 Asked:
 

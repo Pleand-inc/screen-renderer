@@ -55,12 +55,42 @@ Each change of `materials.json` SHALL hold its state, `rest` or `hover`. A chang
 
 ### Requirement: The materials name the elements that were not hovered
 
-The part `notHovered` of `materials.json` SHALL hold each element that was named as not hovered, with its tag, its text, its place, its screen, its look, the reason, and for `compare` the build.
+The part `notHovered` of `materials.json` SHALL hold each element that was named as not hovered, with its tag, its text, its look, the reason, for `compare` the build, its screens and its pages as a change holds them, and one of its screens with the place of the element on it. Elements that were not hovered are one when their look, their reason, their build, their tag, their text and the width and the height of their box are the same, on one screen as on several, and a screen that holds several of them is counted once.
 
 #### Scenario: An element that was not hovered
 
-- **WHEN** `hovers` draws a screen on which a layer covers the middle of a link
-- **THEN** `notHovered` holds the link with its tag, its text, its place, its screen, its look and the reason `covered`, and no build
+- **WHEN** `hovers` draws the screen `/list` on which a layer covers the middle of a link
+- **THEN** `notHovered` holds the link with its tag, its text, its look, the reason `covered`, 1 screen, the page `/list`, the screen `/list` with the place of the link on it, and no build
+
+#### Scenario: One covered link on two screens
+
+- **WHEN** `hovers` draws two screens that hold the same covered link, on the second 100 pixels lower
+- **THEN** `notHovered` holds one element with 2 screens, each of its two pages holds its path, one whole address, its title, its scenes and 1 screen, and its place is that of the link on the screen that it names
+
+#### Scenario: Two covered links of one screen that differ in their color alone
+
+- **WHEN** `hovers` draws one screen that holds two covered links with the same text and the same size, one black and one red
+- **THEN** `notHovered` holds one element with 1 screen and the place of one of the two links
+
+#### Scenario: Covered elements with another tag or another height
+
+- **WHEN** `hovers` draws a screen with a covered link, a covered button with the same text and the same size, and a covered link with the same text that is twice as high
+- **THEN** `notHovered` holds three elements
+
+#### Scenario: One link covered in another build on a second screen
+
+- **WHEN** `compare` is run with `"hover": true` on two screens that hold the same link, covered in the build before alone on the first and in the build after alone on the second
+- **THEN** `notHovered` holds two elements, one with the build `before` and one with the build `after`, and each of their pages holds the titles of the page before and after
+
+#### Scenario: Two covered links with another text
+
+- **WHEN** `hovers` draws two screens that each hold a covered link of the same size, with the text `More` on the first and `Less` on the second
+- **THEN** `notHovered` holds two elements, each with 1 screen
+
+#### Scenario: One link in two looks, for two reasons and with two sizes
+
+- **WHEN** `hovers` draws in two looks a screen with a covered link, a second screen on which a link with the same text is left on a page that a hover changed, and a third on which a covered link with the same text is twice as wide
+- **THEN** `notHovered` holds an element for each look of the first screen, one with the reason `page changed`, and one for the wider link
 
 #### Scenario: An element covered in one build
 

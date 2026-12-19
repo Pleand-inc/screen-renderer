@@ -65,12 +65,12 @@ After the pointer is moved, the picture SHALL be taken when the page rests, or 5
 
 ### Requirement: Each hover starts from the page at rest
 
-After the picture under the pointer, the tool SHALL move the pointer off the page and take a picture when the page rests. When that picture differs from the picture at rest of that page, the elements of that page in that look that were not hovered yet SHALL be named as not hovered, with the reason `page changed`, and the pointer is moved over none of them.
+After the picture under the pointer, the tool SHALL move the pointer off the page and take a picture when the page rests. When that picture differs from the picture at rest of that page, the first element of each kind of that page in that look that was not hovered yet SHALL be named as not hovered, with the reason `page changed`, and the pointer is moved over none of them. No other element of a kind is named.
 
 #### Scenario: A menu that stays
 
-- **WHEN** the pointer over the first of three kinds of a screen opens a menu that stays when the pointer leaves
-- **THEN** the hover of the first kind is drawn, and the elements of the two other kinds are named as not hovered with the reason `page changed`
+- **WHEN** the pointer over the first of three kinds of a screen, each of two elements, opens a menu that stays when the pointer leaves
+- **THEN** the hover of the first kind is drawn, the first element of each of the two other kinds is named as not hovered with the reason `page changed`, and no second element of a kind is named
 
 #### Scenario: A layer that goes with the pointer
 
