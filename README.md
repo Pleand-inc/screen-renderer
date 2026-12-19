@@ -71,7 +71,7 @@ The parts of `materials.json`:
 | --- | --- |
 | `changes` | Each change once with its number, its state, `rest` or `hover`, its pages, its cuts, the words that changed with their places, and the differences that explain it. A change with the state `hover` holds the element under the pointer, with its tag, its text and its place on the screen that its pictures show, and its cuts and pictures show both builds under the pointer. Changes under the pointer in one look that change the same points, counted from the corner of the element, are one |
 | `hovers` | The hovers of the build after that are compared with nothing, as `hovers` tells them |
-| `notHovered` | The elements over which the pointer was not moved, as `hovers` tells them, with the build in which the reason holds: `before`, `after` or `both` |
+| `notHovered` | The elements over which the pointer was not moved, as `hovers` tells them, with their pages as a change holds them and the build in which the reason holds: `before`, `after` or `both`. Elements of two builds are apart |
 | `differences` | Each difference of the elements once with its count and its pages: a text, a style, a size, an element that is new or gone, what became wider than its place, a text that broke into lines of one or two characters |
 | `words` | Each word that changed once, with its count, its pages and its changes |
 | `new`, `gone` | The screens that stand in one build alone |
@@ -87,7 +87,7 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 | --- | --- |
 | `app`, `looks`, `drawn` | The build, the looks, and the number of the screens that were drawn |
 | `hovers` | Each hover once with its number, its look, its pages, the element with its tag, its text and its place, its cuts and whole pictures, the styles of the element that the pointer changes, and whether the pointer changes any point. Hovers of one kind that change the same points, counted from the corner of the element, are one with the count of their screens |
-| `notHovered` | The elements over which the pointer was not moved, with their screen, their look and the reason: `covered` when another element shows at the middle of the element, `page changed` when an earlier hover left the page changed |
+| `notHovered` | Each element over which the pointer was not moved once, with its tag, its text, its look, the reason, the count of its screens, its pages, and one of its screens with the place of the element on it. The reason is `covered` when another element shows at the middle of the element, `page changed` when an earlier hover left the page changed. Elements in one look with the same reason, tag, text, width and height are one, on one screen as on several |
 | `notCompared` | The screens that could not be drawn, with the reason |
 
 ## What it does not do
