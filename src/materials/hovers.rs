@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::hover::{self, Answer, Drawn, HoversOfAScreen, OfALook};
+use crate::hover::{self, Drawn, HoversOfAScreen, OfALook, Reason};
 use crate::materials::VERSION_OF_THE_FILE;
 use crate::materials::facts::{
     CutsOfAHover, Files, Hover, MaterialsOfOneBuild, NotDrawn, NotHovered, PageOfOneBuild, Shown,
@@ -11,6 +11,7 @@ use crate::materials::path_of;
 use crate::materials::time::written_out;
 use crate::place::Place;
 use crate::request::Request;
+use crate::screen::Builds;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Spot {
@@ -19,19 +20,49 @@ pub struct Spot {
     pub hover: usize,
 }
 
-pub fn groups_of_hovers(answers: impl IntoIterator<Item = (Spot, Answer)>) -> Vec<Vec<Spot>> {
-    let mut known = BTreeMap::<(usize, Answer), usize>::new();
-    let mut groups = Vec::<Vec<Spot>>::new();
-    for (spot, answer) in answers {
-        let number = *known.entry((spot.look, answer)).or_insert(groups.len());
+#[derive(Eq, Ord, PartialEq, PartialOrd)]
+struct Alike {
+    look: usize,
+    reason: Reason,
+    build: Option<Builds>,
+    tag: String,
+    text: String,
+    width: i64,
+    height: i64,
+}
+
+impl Alike {
+    fn of(look: usize, one: &hover::NotHovered) -> Self {
+        let element = &one.element;
+        Self {
+            look,
+            reason: one.reason,
+            build: one.build,
+            tag: element.tag.clone(),
+            text: element.text.clone(),
+            width: element.place.width,
+            height: element.place.height,
+        }
+    }
+}
+
+fn groups_of<Key: Ord, One>(all: impl IntoIterator<Item = (Key, One)>) -> Vec<Vec<One>> {
+    let mut known = BTreeMap::<Key, usize>::new();
+    let mut groups = Vec::<Vec<One>>::new();
+    for (key, one) in all {
+        let number = *known.entry(key).or_insert(groups.len());
         if number == groups.len() {
             groups.push(Vec::new());
         }
         if let Some(group) = groups.get_mut(number) {
-            group.push(spot);
+            group.push(one);
         }
     }
     groups
+}
+
+fn screens_of<One>(group: &[One], screen: impl Fn(&One) -> usize) -> BTreeSet<usize> {
+    group.iter().map(screen).collect()
 }
 
 fn around(hover: &hover::Hover) -> Place {
@@ -149,24 +180,19 @@ impl RunOfOneBuild {
         let all = self.all_drawn().flat_map(|((screen, look), drawn)| {
             let hovers = drawn.hovers.iter().enumerate();
             hovers.map(move |(hover, one)| {
-                (
-                    Spot {
-                        screen,
-                        look,
-                        hover,
-                    },
-                    one.answer(),
-                )
+                let spot = Spot {
+                    screen,
+                    look,
+                    hover,
+                };
+                ((look, one.answer()), spot)
             })
         });
-        let groups = groups_of_hovers(all);
+        let groups = groups_of(all);
         let told = (1..).zip(&groups).filter_map(|(number, group)| {
             let first = group.first().copied()?;
             let hover = self.hover_at(first)?;
-            let screens = group
-                .iter()
-                .map(|spot| spot.screen)
-                .collect::<BTreeSet<_>>();
+            let screens = screens_of(group, |spot| spot.screen);
             Some(Hover {
                 number,
                 look: self.name_of_the_look(first.look),
@@ -185,17 +211,29 @@ impl RunOfOneBuild {
         told.collect()
     }
 
-    pub fn not_hovered(&self) -> Vec<NotHovered> {
-        let all = self.all_drawn().flat_map(|((screen, look), drawn)| {
-            drawn.not_hovered.iter().map(move |one| NotHovered {
-                element: one.element.clone(),
-                screen: self.shown(screen),
+    pub fn not_hovered<Of>(
+        &self,
+        pages_of: impl Fn(&BTreeSet<usize>) -> Vec<Of>,
+    ) -> Vec<NotHovered<Of>> {
+        let all = self.all_drawn().flat_map(|(taken, drawn)| {
+            let named = drawn.not_hovered.iter();
+            named.map(move |one| (Alike::of(taken.1, one), (taken, one)))
+        });
+        let groups = groups_of(all);
+        let told = groups.iter().filter_map(|group| {
+            let ((screen, look), first) = group.first().copied()?;
+            let screens = screens_of(group, |((screen, _), _)| *screen);
+            Some(NotHovered {
+                element: first.element.clone(),
                 look: self.name_of_the_look(look),
-                reason: one.reason,
-                build: one.build,
+                reason: first.reason,
+                build: first.build,
+                screens: screens.len(),
+                pages: pages_of(&screens),
+                shown: self.shown(screen),
             })
         });
-        all.collect()
+        told.collect()
     }
 
     fn not_drawn(&self) -> Vec<NotDrawn> {
@@ -242,7 +280,7 @@ impl RunOfOneBuild {
             drawn: self.counts().drawn,
             not_compared: self.not_drawn(),
             hovers: self.hovers(),
-            not_hovered: self.not_hovered(),
+            not_hovered: self.not_hovered(|screens| self.pages_of(screens)),
             files: Files::default(),
         }
     }

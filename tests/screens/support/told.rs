@@ -194,7 +194,7 @@ pub struct Materials {
     pub ended_elsewhere: Vec<EndedElsewhere>,
     pub differs_at_each_load: Vec<DiffersAtEachLoad>,
     pub hovers: Vec<Hover>,
-    pub not_hovered: Vec<NotHovered>,
+    pub not_hovered: Vec<NotHovered<Page>>,
     pub files: Files,
 }
 
@@ -258,15 +258,16 @@ pub struct Hover {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct NotHovered {
+pub struct NotHovered<Of> {
     pub tag: String,
     pub text: String,
     pub place: Place,
-    pub address: String,
-    pub scene: String,
     pub look: String,
     pub reason: String,
     pub build: Option<String>,
+    pub screens: usize,
+    pub pages: Vec<Of>,
+    pub shown: Shown,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
@@ -291,7 +292,7 @@ pub struct MaterialsOfOneBuild {
     pub drawn: usize,
     pub not_compared: Vec<NotDrawn>,
     pub hovers: Vec<Hover>,
-    pub not_hovered: Vec<NotHovered>,
+    pub not_hovered: Vec<NotHovered<PageOfOneBuild>>,
     pub files: Files,
 }
 

@@ -333,7 +333,49 @@
     "scenario": "An element that was not hovered",
     "kind": "test",
     "path": "tests/screens/hovers/materials.rs",
-    "name": "an_element_that_was_not_hovered_is_named_with_its_screen_its_look_and_the_reason"
+    "name": "an_element_that_was_not_hovered_is_named_with_its_look_the_reason_its_screens_and_its_pages"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "One covered link on two screens",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "one_covered_link_on_two_screens_is_one_with_the_place_of_the_screen_that_it_names"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "Two covered links of one screen that differ in their color alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "two_covered_links_of_one_screen_that_differ_in_a_style_alone_are_one_on_one_screen"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "Covered elements with another tag or another height",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "covered_elements_with_another_tag_or_another_height_are_apart"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "One link covered in another build on a second screen",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "one_link_covered_in_another_build_on_each_screen_is_two_with_the_titles_of_both_builds"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "Two covered links with another text",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "covered_links_with_another_text_are_apart"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "One link in two looks, for two reasons and with two sizes",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "the_look_the_reason_and_the_width_each_keep_elements_apart"
   },
   {
     "requirement": "A change says in which state of the screen it shows",

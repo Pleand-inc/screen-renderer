@@ -2,8 +2,10 @@
 
 use crate::hovers::compared::covered_in_the_build_before_alone;
 use crate::support::app::App;
-use crate::support::told::{Element, HoverValue, NotHovered, PageOfOneBuild, Place};
-use crate::support::{Drawing, Trial, hovered, screen};
+use crate::support::told::{
+    Element, HoverValue, NotHovered, Page, PageOfOneBuild, Place, Shown, Sides,
+};
+use crate::support::{Drawing, NARROW, Trial, WIDE, hovered, screen};
 
 const BLUE: [u8; 3] = [0, 0, 255];
 
@@ -210,12 +212,38 @@ fn hovers_with_one_kind_and_the_same_answer_are_one() {
     );
 }
 
-#[test]
-fn an_element_that_was_not_hovered_is_named_with_its_screen_its_look_and_the_reason() {
-    let drawn = Drawing::of_body(
-        "<style>a { display: block; width: 200px; height: 40px } .layer { position: absolute; left: 80px; top: 0; width: 40px; height: 40px; background: rgb(0, 0, 0) }</style><a href=/x>Covered</a><div class=layer></div>",
+fn link(text: &str, (width, height, style): (u32, u32, &str)) -> String {
+    format!(
+        "<a href=/x style='display: block; width: {width}px; height: {height}px; {style}'>{text}</a>"
     )
-    .drawn("hovers-materials-not-hovered");
+}
+
+fn in_a_box(element: &str, layer: &str) -> String {
+    format!("<div style='position: relative'>{element}{layer}</div>")
+}
+
+const LAYER: &str = "<div style='position: absolute; left: 0; top: 0; bottom: 0; width: 300px; background: rgb(0, 0, 0)'></div>";
+
+fn covered(element: &str) -> String {
+    in_a_box(element, LAYER)
+}
+
+fn page_of_one_build(path: &str, address: &str) -> PageOfOneBuild {
+    PageOfOneBuild {
+        path: path.to_string(),
+        address: address.to_string(),
+        title: "A page".to_string(),
+        scenes: vec!["plain".to_string()],
+        screens: 1,
+    }
+}
+
+#[test]
+fn an_element_that_was_not_hovered_is_named_with_its_look_the_reason_its_screens_and_its_pages() {
+    let page = "<style>a { display: block; width: 200px; height: 40px } .layer { position: absolute; left: 80px; top: 0; width: 40px; height: 40px; background: rgb(0, 0, 0) }</style><a href=/x>Covered</a><div class=layer></div>";
+    let drawn = Drawing::of(App::of_pages(&[("/list", page)]))
+        .on(&["/list"])
+        .drawn("hovers-materials-not-hovered");
     assert_eq!(
         drawn.materials.not_hovered,
         [NotHovered {
@@ -227,12 +255,152 @@ fn an_element_that_was_not_hovered_is_named_with_its_screen_its_look_and_the_rea
                 width: 200,
                 height: 40,
             },
-            address: "/".to_string(),
-            scene: "plain".to_string(),
             look: "wide".to_string(),
             reason: "covered".to_string(),
             build: None,
+            screens: 1,
+            pages: vec![page_of_one_build("/list", "/list")],
+            shown: Shown {
+                address: "/list".to_string(),
+                scene: "plain".to_string(),
+            },
         }]
+    );
+}
+
+#[test]
+fn one_covered_link_on_two_screens_is_one_with_the_place_of_the_screen_that_it_names() {
+    let high = covered(&link("More", (200, 40, "")));
+    let low = format!("<div style='height: 100px'></div>{high}");
+    let drawn = Drawing::of(App::of_pages(&[("/high", &high), ("/low", &low)]))
+        .on(&["/low?first", "/high"])
+        .drawn("hovers-not-hovered-two-screens");
+    let named = &drawn.materials.not_hovered;
+    assert_eq!(named.len(), 1, "{named:?}");
+    assert_eq!(named[0].screens, 2);
+    assert_eq!(
+        named[0].pages,
+        [
+            page_of_one_build("/low", "/low?first"),
+            page_of_one_build("/high", "/high")
+        ]
+    );
+    assert_eq!(named[0].shown.address, "/low?first");
+    assert_eq!((named[0].place.top, named[0].place.left), (100, 0));
+}
+
+#[test]
+fn two_covered_links_of_one_screen_that_differ_in_a_style_alone_are_one_on_one_screen() {
+    let black = covered(&link("More", (200, 40, "color: rgb(0, 0, 0)")));
+    let red = covered(&link("More", (200, 40, "color: rgb(255, 0, 0)")));
+    let drawn = Drawing::of_body(&format!("{black}{red}")).drawn("hovers-not-hovered-colors");
+    let named = &drawn.materials.not_hovered;
+    assert_eq!(named.len(), 1, "{named:?}");
+    assert_eq!((named[0].screens, named[0].pages[0].screens), (1, 1));
+    let place = named[0].place;
+    assert!(place.left == 0 && [0, 40].contains(&place.top), "{place:?}");
+}
+
+#[test]
+fn covered_elements_with_another_tag_or_another_height_are_apart() {
+    let body = [
+        covered(&link("More", (200, 40, ""))),
+        covered(
+            "<button style='all: unset; display: block; width: 200px; height: 40px'>More</button>",
+        ),
+        covered(&link("More", (200, 80, ""))),
+    ];
+    let drawn = Drawing::of_body(&body.concat()).drawn("hovers-not-hovered-tags-and-heights");
+    let named = drawn.materials.not_hovered.iter();
+    let named = named.map(|one| (one.tag.as_str(), one.place.height));
+    assert_eq!(
+        named.collect::<Vec<_>>(),
+        [("a", 40), ("button", 40), ("a", 80)]
+    );
+}
+
+#[test]
+fn covered_links_with_another_text_are_apart() {
+    let page = |text: &str| covered(&link(text, (200, 40, "")));
+    let app = App::of_pages(&[("/more", &page("More")), ("/less", &page("Less"))]);
+    let drawn = Drawing::of(app)
+        .on(&["/more", "/less"])
+        .drawn("hovers-not-hovered-texts");
+    let named = drawn.materials.not_hovered.iter();
+    let named = named.map(|one| (one.text.as_str(), one.screens));
+    assert_eq!(named.collect::<Vec<_>>(), [("More", 1), ("Less", 1)]);
+}
+
+#[test]
+fn the_look_the_reason_and_the_width_each_keep_elements_apart() {
+    let changed = format!(
+        "<button id=opens style='all: unset'>Open</button><div id=menu style='display: none'>Opened</div>{}<script>opens.onmouseenter = () => {{ menu.style.display = 'block' }}</script>",
+        link("More", (100, 40, ""))
+    );
+    let app = App::of_pages(&[
+        ("/covered", &covered(&link("More", (100, 40, "")))),
+        ("/changed", &changed),
+        ("/wider", &covered(&link("More", (200, 40, "")))),
+    ]);
+    let drawn = Drawing::of(app)
+        .on(&["/covered", "/changed", "/wider"])
+        .in_looks(&[WIDE, NARROW])
+        .drawn("hovers-not-hovered-looks-reasons-widths");
+    let named = drawn.materials.not_hovered.iter();
+    let named = named.map(|one| {
+        let told = (one.look.as_str(), one.reason.as_str());
+        (told, one.place.width, one.shown.address.as_str())
+    });
+    assert_eq!(
+        named.collect::<Vec<_>>(),
+        [
+            (("wide", "covered"), 100, "/covered"),
+            (("narrow", "covered"), 100, "/covered"),
+            (("wide", "page changed"), 100, "/changed"),
+            (("narrow", "page changed"), 100, "/changed"),
+            (("wide", "covered"), 200, "/wider"),
+            (("narrow", "covered"), 200, "/wider"),
+        ]
+    );
+}
+
+#[test]
+fn one_link_covered_in_another_build_on_each_screen_is_two_with_the_titles_of_both_builds() {
+    let page = |title: &str, layer: &str| {
+        let titled = format!("<script>document.title = '{title}'</script>");
+        titled + &in_a_box(&link("More", (200, 40, "")), layer)
+    };
+    let before = App::of_pages(&[
+        ("/first", &page("Before", LAYER)),
+        ("/second", &page("Before", "")),
+    ]);
+    let after = App::of_pages(&[
+        ("/first", &page("After", "")),
+        ("/second", &page("After", LAYER)),
+    ]);
+    let told = Trial::of(before, after)
+        .on(&["/first", "/second"])
+        .with_hovers()
+        .told("not-hovered-in-two-builds");
+    let titles = Sides {
+        before: Some("Before".to_string()),
+        after: Some("After".to_string()),
+    };
+    let page = |path: &str| Page {
+        path: path.to_string(),
+        address: path.to_string(),
+        titles: titles.clone(),
+        scenes: vec!["plain".to_string()],
+        screens: 1,
+    };
+    let named = told.materials.not_hovered.iter();
+    let named = named.map(|one| (one.build.as_deref(), one.screens, one.pages.clone()));
+    assert_eq!(
+        named.collect::<Vec<_>>(),
+        [
+            (Some("before"), 1, vec![page("/first")]),
+            (Some("after"), 1, vec![page("/second")]),
+        ]
     );
 }
 

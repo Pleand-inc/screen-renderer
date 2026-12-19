@@ -27,7 +27,7 @@ pub struct Materials {
     pub ended_elsewhere: Vec<EndedElsewhere>,
     pub differs_at_each_load: Vec<DiffersAtEachLoad>,
     pub hovers: Vec<Hover>,
-    pub not_hovered: Vec<NotHovered>,
+    pub not_hovered: Vec<NotHovered<Page>>,
     pub files: Files,
 }
 
@@ -198,15 +198,16 @@ pub struct Hover {
 }
 
 #[derive(Debug, Serialize)]
-pub struct NotHovered {
+pub struct NotHovered<Of> {
     #[serde(flatten)]
     pub element: Pressable,
-    #[serde(flatten)]
-    pub screen: Shown,
     pub look: String,
     pub reason: Reason,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub build: Option<Builds>,
+    pub screens: usize,
+    pub pages: Vec<Of>,
+    pub shown: Shown,
 }
 
 #[derive(Debug, Serialize)]
@@ -230,7 +231,7 @@ pub struct MaterialsOfOneBuild {
     pub drawn: usize,
     pub not_compared: Vec<NotDrawn>,
     pub hovers: Vec<Hover>,
-    pub not_hovered: Vec<NotHovered>,
+    pub not_hovered: Vec<NotHovered<PageOfOneBuild>>,
     pub files: Files,
 }
 

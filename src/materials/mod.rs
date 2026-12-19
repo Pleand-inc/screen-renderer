@@ -580,7 +580,7 @@ impl Run {
             ended_elsewhere: self.ended_elsewhere(),
             differs_at_each_load: self.differs_at_each_load(),
             hovers: alone.hovers(),
-            not_hovered: alone.not_hovered(),
+            not_hovered: alone.not_hovered(|screens| self.pages_of(screens)),
             files: Files::default(),
         }
     }
