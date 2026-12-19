@@ -142,6 +142,7 @@ Cut:
 - Split "The call hovers draws the hovers of one build": its refusals became "A request of hovers that cannot be used is refused", since drawing and refusing are two behaviors.
 - Split "A picture under the pointer is taken when the page rests again": the covered element became "An element whose middle is covered is not hovered", since they are two behaviors and the clause "not inside it" had no scenario.
 - Split "The materials hold the hovers that are compared with nothing": `notHovered` became "The materials name the elements that were not hovered", since they are two parts of the file.
+- Reworded the THEN of "One link in two looks, for two reasons and with two sizes" after the build: it counts six elements, since each of the three screens is drawn in both looks.
 
 Added:
 
