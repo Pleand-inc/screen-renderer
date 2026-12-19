@@ -209,9 +209,9 @@ fn an_animation_without_end_under_the_pointer_is_taken_the_same_at_each_run() {
 }
 
 #[test]
-fn a_menu_that_stays_leaves_the_later_kinds_not_hovered() {
+fn a_menu_that_stays_leaves_the_first_of_each_later_kind_not_hovered() {
     let drawn = Drawing::of_body(
-        "<style>button { all: unset }</style><a href=/1 id=opens>Menu</a> <button>Two</button> <span role=button>Three</span><div id=menu style='display: none'>Opened</div><script>opens.onmouseenter = () => { menu.style.display = 'block' }</script>",
+        "<style>a, button, span { all: unset; display: inline-block; width: 80px; height: 20px }</style><a href=/1 id=opens>Menu</a> <a href=/2>Next</a> <button>Two</button> <button>Second</button> <span role=button>Three</span> <span role=button>Third</span><div id=menu style='display: none'>Opened</div><script>opens.onmouseenter = () => { menu.style.display = 'block' }</script>",
     )
     .drawn("hovers-menu");
     assert_eq!(drawn.texts(), ["Menu"]);
