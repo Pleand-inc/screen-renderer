@@ -124,6 +124,7 @@ Non-Goals:
 - The tests of the engine get pages with styles of `:hover`, served as the pages of the tests at rest are.
 - What can be pressed, the kinds and what is covered are read by the script of the page, and tested through a page of the engine.
 - Two mutants stay. `||` to `&&` where a further load is asked for (`src/hover/compared.rs`) shows only with a page that stays changed on the third load alone, and no test builds one. The guard of `--version` (`src/main.rs`) is held by a test that reads the commit from git, which the copy of the mutation run does not have.
+- Five more stay in code that the fold of `notHovered` reads and did not change. `-` to `/` in two orders of sorting (`src/materials/mod.rs`) leaves the order as it is. In `src/screen.rs`, `>` to `>=` dresses the first look once more with the same result, the page that is not closed costs the engine memory alone, and `+` to `-` cuts the first pause of the wait for rest, which only a test of timing would show.
 
 ## Scenario review
 

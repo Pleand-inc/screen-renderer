@@ -90,7 +90,7 @@ The part `notHovered` of `materials.json` SHALL hold each element that was named
 #### Scenario: One link in two looks, for two reasons and with two sizes
 
 - **WHEN** `hovers` draws in two looks a screen with a covered link, a second screen on which a link with the same text is left on a page that a hover changed, and a third on which a covered link with the same text is twice as wide
-- **THEN** `notHovered` holds an element for each look of the first screen, one with the reason `page changed`, and one for the wider link
+- **THEN** `notHovered` holds six elements: in each of the two looks the covered link of the first screen, the link with the reason `page changed` and the wider link
 
 #### Scenario: An element covered in one build
 
