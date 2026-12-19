@@ -13,7 +13,7 @@ cargo install --locked --git https://github.com/Pleand-inc/screen-renderer
 screen-renderer compare request.json --out changes
 ```
 
-The request names the two running builds, the looks, the cookies of each scene and the screens. `before` and `after` of a screen say in which build it stands.
+The request names the two running builds, the looks, the cookies of each scene and the screens. `before` and `after` of a screen say in which build it stands, and `hover`, `true` or `false` and `false` when it is left out, whether it is compared under the pointer too.
 
 ```json
 {
@@ -25,7 +25,7 @@ The request names the two running builds, the looks, the cookies of each scene a
   ],
   "scenes": [{ "name": "signed-in", "cookies": [{ "name": "session", "value": "example" }] }],
   "screens": [
-    { "address": "/", "scene": "signed-in", "before": true, "after": true },
+    { "address": "/", "scene": "signed-in", "before": true, "after": true, "hover": true },
     { "address": "/orders/new", "scene": "signed-in", "before": false, "after": true }
   ]
 }
@@ -53,6 +53,8 @@ The request of `hovers` names one running build as `app`, and the looks, the sce
 
 An element can be pressed when it is a link, a button, a control of a form, a `summary` or a `label`, when its role is one of those, when it takes the focus by `tabindex`, or when it sets the pointer of a hand that the element around it does not set. Elements of one screen in one look with the same tag, the same styles and the same size at rest are one kind.
 
+A screen with `"hover": true` that stands in both builds is loaded once more in each build, in each look without a touch screen. The elements of the two builds are paired as for the differences, and the pointer is moved over the first pair of each pair of kinds. What the pointer changes is the points that differ from the picture at rest, counted from the corner of the element, and a hover differs when that differs between the builds. Where one differs, both builds are loaded a third time, the pointer is moved over those pairs alone, and a difference that this load shows too is told as a change with the state `hover`. Of the elements of the build after without a pair, the first of each kind is drawn and held under `hovers`. A screen with `"hover": true` in the build after alone has its hovers drawn and held the same way.
+
 A run ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
 
 ## The folder
@@ -60,14 +62,16 @@ A run ends with 0 whether it found changes or hovers or none, with 1 when it cou
 | Path | What it holds |
 | --- | --- |
 | `materials.json` | What changed, as facts |
-| `cuts/` | Each change before and after, cut out with what stands around it |
-| `pictures/` | The whole screens that the changes are shown on |
+| `cuts/` | Each change before and after, cut out with what stands around it, and each hover at rest and under the pointer |
+| `pictures/` | The whole screens that the changes and the hovers are shown on |
 
 The parts of `materials.json`:
 
 | Part | What it tells |
 | --- | --- |
-| `changes` | Each change once with its number, its pages, its cuts, the words that changed with their places, and the differences that explain it |
+| `changes` | Each change once with its number, its state, `rest` or `hover`, its pages, its cuts, the words that changed with their places, and the differences that explain it. A change with the state `hover` holds the element under the pointer, with its tag, its text and its place on the screen that its pictures show, and its cuts and pictures show both builds under the pointer. Changes under the pointer in one look that change the same points, counted from the corner of the element, are one |
+| `hovers` | The hovers of the build after that are compared with nothing, as `hovers` tells them |
+| `notHovered` | The elements over which the pointer was not moved, as `hovers` tells them, with the build in which the reason holds: `before`, `after` or `both` |
 | `differences` | Each difference of the elements once with its count and its pages: a text, a style, a size, an element that is new or gone, what became wider than its place, a text that broke into lines of one or two characters |
 | `words` | Each word that changed once, with its count, its pages and its changes |
 | `new`, `gone` | The screens that stand in one build alone |
@@ -89,7 +93,8 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 ## What it does not do
 
 - It finds no screens, gives no verdict, calls no AI and makes no page for a person.
-- It does not press, type, scroll or give the focus, and draws no hover in `compare`.
+- It does not press, type, scroll or give the focus.
+- In `compare` it moves the pointer over the first pair of each pair of kinds alone, so a pair that answers the pointer in another way than the first of its kinds is missed. A screen in the build before alone has no hover.
 - It moves the pointer over the first element of each kind alone, to the middle of the element. An element that looks as the first of its kind at rest and answers the pointer in another way is missed.
 - After each hover the pointer leaves the page. When the page does not come back to what it was at rest, such as with a menu that stays open, the elements that are left on that page are not hovered.
 - A look with a touch screen has no hover. What appears under the pointer after a delay of the app is drawn only when it is there when the page rests.
