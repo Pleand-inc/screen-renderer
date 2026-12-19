@@ -25,6 +25,8 @@ const READER: &str = include_str!("reader.js");
 
 const OFF_THE_PAGE: (f64, f64) = (-1.0, -1.0);
 
+const PLACE_OF_THE_WINDOW: (u32, u32) = (200, 200);
+
 const SAME_FOR_BOTH_BUILDS: &str = include_str!("same_for_both_builds.js");
 
 const LONGEST_UNREST: Duration = Duration::from_secs(5);
@@ -51,45 +53,6 @@ impl fmt::Display for Failure {
             Self::NotAPicture => formatter.write_str("the engine gave no picture that can be read"),
             Self::Script(cause) => write!(formatter, "a script failed in the page: {cause}"),
         }
-    }
-}
-
-fn probe_variant() -> String {
-    std::env::var("SCREEN_RENDERER_PROBE").unwrap_or_default()
-}
-
-fn probe(step: &str) {
-    if probe_variant().is_empty() {
-        return;
-    }
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    let now = now.map_or(0, |since| since.as_millis());
-    eprintln!("probe {now} {step}");
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ProbeWindow {
-    window_id: i64,
-    bounds: ProbeBounds,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ProbeBounds {
-    left: Option<i64>,
-    top: Option<i64>,
-    width: Option<i64>,
-    height: Option<i64>,
-}
-
-fn told_window(window: &Result<ProbeWindow, Failure>) -> String {
-    match window {
-        Ok(ProbeWindow { window_id, bounds }) => format!(
-            "{window_id} {:?} {:?} {:?} {:?}",
-            bounds.left, bounds.top, bounds.width, bounds.height
-        ),
-        Err(failure) => format!("{failure}"),
     }
 }
 
@@ -234,41 +197,14 @@ impl Camera {
             dispose_on_detach: true,
         };
         let context = self.ask_the_engine::<Context>("Target.createBrowserContext", new)?;
-        let variant = probe_variant();
-        let new = if variant == "create" {
-            serde_json::json!({ "url": "about:blank", "browserContextId": context.browser_context_id.clone(), "left": 200, "top": 200 })
-        } else {
-            serde_json::to_value(NewTarget {
-                url: "about:blank".to_string(),
-                browser_context_id: context.browser_context_id.clone(),
-            })
-            .unwrap_or_default()
+        let (left, top) = PLACE_OF_THE_WINDOW;
+        let new = NewTarget {
+            url: "about:blank".to_string(),
+            browser_context_id: context.browser_context_id.clone(),
+            left,
+            top,
         };
         let Target { target_id } = self.ask_the_engine("Target.createTarget", new)?;
-        probe("created");
-        if !variant.is_empty() {
-            let window = self.ask_the_engine::<ProbeWindow>(
-                "Browser.getWindowForTarget",
-                serde_json::json!({ "targetId": target_id.clone() }),
-            );
-            probe(&format!("window {}", told_window(&window)));
-            if variant == "bounds"
-                && let Ok(found) = &window
-            {
-                let moved = self
-                    .ask_the_engine::<Nothing>(
-                        "Browser.setWindowBounds",
-                        serde_json::json!({ "windowId": found.window_id, "bounds": { "left": 200, "top": 200 } }),
-                    )
-                    .map(|Nothing {}| ());
-                probe(&format!("moved {moved:?}"));
-                let window = self.ask_the_engine::<ProbeWindow>(
-                    "Browser.getWindowForTarget",
-                    serde_json::json!({ "targetId": target_id.clone() }),
-                );
-                probe(&format!("window after {}", told_window(&window)));
-            }
-        }
         let attach = Attach {
             target_id,
             flatten: true,
@@ -280,26 +216,8 @@ impl Camera {
             frame: String::new(),
         };
         self.prepare(&page, visit)?;
-        if variant == "ignore" {
-            let ignored = self
-                .ask::<Nothing>(
-                    &page,
-                    (
-                        "Input.setIgnoreInputEvents",
-                        serde_json::json!({ "ignore": true }),
-                    ),
-                )
-                .map(|Nothing {}| ());
-            probe(&format!("ignored {ignored:?}"));
-        }
         self.dress(&page, look)?;
-        if variant == "blank" {
-            self.point_off_the_page(&page)?;
-        }
-        probe("loading");
-        let loaded = self.load(&mut page, visit);
-        probe("loaded");
-        match loaded {
+        match self.load(&mut page, visit) {
             Err(Failure::NoPage(cause)) => {
                 self.close(page)?;
                 Err(Failure::NoPage(cause))
@@ -334,18 +252,7 @@ impl Camera {
             device_scale_factor: 1,
             mobile: false,
         };
-        probe("dress");
-        if probe_variant() == "position" {
-            self.tell(
-                page,
-                (
-                    "Emulation.setDeviceMetricsOverride",
-                    serde_json::json!({ "width": metrics.width, "height": metrics.height, "deviceScaleFactor": 1, "mobile": false, "positionX": 200, "positionY": 200, "screenWidth": 4000, "screenHeight": 4000 }),
-                ),
-            )?;
-        } else {
-            self.tell(page, ("Emulation.setDeviceMetricsOverride", metrics))?;
-        }
+        self.tell(page, ("Emulation.setDeviceMetricsOverride", metrics))?;
         let touch = Touch {
             enabled: look.touch,
             max_touch_points: 1,
@@ -454,9 +361,7 @@ impl Camera {
                 scale: 1,
             },
         };
-        probe("picture");
         let Shot { data } = self.ask(page, ("Page.captureScreenshot", capture))?;
-        probe("pictured");
         Ok(Taken {
             bytes: bytes_in(&data).ok_or(Failure::NotAPicture)?,
             is_too_high: stilled.is_too_high,
@@ -514,7 +419,6 @@ impl Camera {
             x,
             y,
         };
-        probe(&format!("point {x} {y}"));
         self.tell(page, ("Input.dispatchMouseEvent", moved))
     }
 
@@ -523,7 +427,6 @@ impl Camera {
     }
 
     pub fn close(&mut self, page: Page) -> Result<(), Failure> {
-        probe("close");
         self.line.engine.forget(&page.session);
         let context = Context {
             browser_context_id: page.context,

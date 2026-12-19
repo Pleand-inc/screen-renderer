@@ -60,6 +60,7 @@ Non-Goals:
 - For a screen with `hover`, `compare` opens a page of each build after the comparison at rest, in the first look without a touch screen, and dresses it for each further such look. `hovers` does the same with one page.
 - Reason: the pictures at rest of all looks come from one page, and a pointer left over an element would stand in the picture of the next look. The elements of both builds are paired before a kind is chosen, which needs both pages open at once, as the second load at rest has them.
 - The pointer is moved out of the page before the picture at rest of each look of that load.
+- Each page of the tool, of every load, is opened in a window whose corner stands 200 pixels right of and below the corner of the screen. Reason: on Linux the engine moves the pointer to the corner of the screen after a page loads, before the tool sends a move. With the window at the corner of the screen, the first element at the top left took that move in each load: a `mouseenter` and the style of `:hover` stood in the pictures at rest of the comparison. With the window away from it, the move falls outside the page. On macOS the engine makes no such move.
 - Cost: a screen with `hover` costs one more load a build, and a second one where a hover differs.
 
 ### What the pointer changes is read against the picture at rest of the same page
@@ -124,6 +125,7 @@ Non-Goals:
 - The tests of the engine get pages with styles of `:hover`, served as the pages of the tests at rest are.
 - What can be pressed, the kinds and what is covered are read by the script of the page, and tested through a page of the engine.
 - Two mutants stay. `||` to `&&` where a further load is asked for (`src/hover/compared.rs`) shows only with a page that stays changed on the third load alone, and no test builds one. The guard of `--version` (`src/main.rs`) is held by a test that reads the commit from git, which the copy of the mutation run does not have.
+- The place of the window (`src/page/mod.rs`) is held by the tests of hovers on Linux alone, in the check of a pull request: on macOS the engine makes no move of its own, and a mutant of the place stays there.
 - Five more stay in code that the fold of `notHovered` reads and did not change. `-` to `/` in two orders of sorting (`src/materials/mod.rs`) leaves the order as it is. In `src/screen.rs`, `>` to `>=` dresses the first look once more with the same result, the page that is not closed costs the engine memory alone, and `+` to `-` cuts the first pause of the wait for rest, which only a test of timing would show.
 
 ## Scenario review

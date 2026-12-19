@@ -20,6 +20,8 @@ pub struct Context {
 pub struct NewTarget {
     pub url: String,
     pub browser_context_id: String,
+    pub left: u32,
+    pub top: u32,
 }
 
 #[derive(Deserialize)]
