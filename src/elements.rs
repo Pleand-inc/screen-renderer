@@ -267,10 +267,12 @@ struct Comparison {
     differing: usize,
     taken_over: Vec<TakenOver>,
     moved: Vec<Place>,
+    paired: Vec<(usize, usize)>,
 }
 
 impl Comparison {
     fn compare(&mut self, pair: &Pair) {
+        self.paired.push((pair.before.0, pair.after.0));
         let differing = self.differing;
         let taken_over = self.taken_over.len();
         let of_the_pair = self.found.len();
@@ -458,7 +460,7 @@ fn told_of(kind: Kind, before: Value, after: Value) -> Told {
     }
 }
 
-pub fn differences_between(before: &[Element], after: &[Element]) -> Vec<Difference> {
+fn compared(before: &[Element], after: &[Element]) -> Comparison {
     let mut comparison = Comparison {
         before: Tree::of(before),
         after: Tree::of(after),
@@ -466,6 +468,7 @@ pub fn differences_between(before: &[Element], after: &[Element]) -> Vec<Differe
         differing: 0,
         taken_over: Vec::new(),
         moved: Vec::new(),
+        paired: Vec::new(),
     };
     if let (Some(before), Some(after)) = (before.first(), after.first()) {
         comparison.compare(&Pair {
@@ -473,7 +476,15 @@ pub fn differences_between(before: &[Element], after: &[Element]) -> Vec<Differe
             after: (0, after.clone()),
         });
     }
-    comparison.found
+    comparison
+}
+
+pub fn differences_between(before: &[Element], after: &[Element]) -> Vec<Difference> {
+    compared(before, after).found
+}
+
+pub fn pairs_between(before: &[Element], after: &[Element]) -> Vec<(usize, usize)> {
+    compared(before, after).paired
 }
 
 pub fn what_does_not_fit_in(elements: &[Element]) -> Vec<Difference> {
@@ -484,6 +495,7 @@ pub fn what_does_not_fit_in(elements: &[Element]) -> Vec<Difference> {
         differing: 0,
         taken_over: Vec::new(),
         moved: Vec::new(),
+        paired: Vec::new(),
     };
     comparison.tell_what_does_not_fit(0);
     comparison.found
@@ -492,7 +504,8 @@ pub fn what_does_not_fit_in(elements: &[Element]) -> Vec<Difference> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Difference, Element, Kind, Place, STYLES, Value, differences_between, what_does_not_fit_in,
+        Difference, Element, Kind, Place, STYLES, Value, differences_between, pairs_between,
+        what_does_not_fit_in,
     };
 
     fn at((top, left): (i64, i64), (width, height): (i64, i64)) -> Place {
@@ -546,6 +559,22 @@ mod tests {
 
     fn text(value: &str) -> Value {
         Value::Text(value.to_string())
+    }
+
+    #[test]
+    fn the_elements_are_paired_as_their_differences_are_found() {
+        let before = [
+            element(None, "body", ""),
+            element(Some(0), "a", "One"),
+            element(Some(0), "a", "Two"),
+        ];
+        let after = [
+            element(None, "body", ""),
+            element(Some(0), "a", "Two"),
+            element(Some(0), "a", "One"),
+            element(Some(0), "button", "New"),
+        ];
+        assert_eq!(pairs_between(&before, &after), [(0, 0), (2, 1), (1, 2)]);
     }
 
     #[test]

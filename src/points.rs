@@ -20,6 +20,10 @@ const SQUARES_FROM_ONE_TO_A_NEAR_ONE: i64 = 2;
 
 type Point = [u8; 3];
 
+const UNCHANGED: Point = [255; 3];
+
+const BEYOND: Point = [0; 3];
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Picture {
     width: u32,
@@ -305,6 +309,167 @@ pub fn what_differs_in(place: &Place, (before, after): (&Picture, &Picture)) -> 
     }
 }
 
+pub struct Answered {
+    pub corner: Place,
+    pub rest: Picture,
+    pub under: Picture,
+}
+
+impl Answered {
+    fn reach(&self) -> Option<Place> {
+        if self.rest == self.under {
+            return None;
+        }
+        let Size { width, height } = Size::around(&self.rest, &self.under);
+        let whole = Place {
+            top: 0,
+            left: 0,
+            width,
+            height,
+        };
+        let place = what_differs_in(&whole, (&self.rest, &self.under));
+        Some(Place {
+            top: place.top - self.corner.top,
+            left: place.left - self.corner.left,
+            ..place
+        })
+    }
+
+    fn under_where_it_changed(&self, (top, left): (i64, i64)) -> (bool, Option<Point>) {
+        let at = (top + self.corner.top, left + self.corner.left);
+        let under = self.under.point_at(at);
+        (under != self.rest.point_at(at), under)
+    }
+}
+
+impl Picture {
+    fn point_at(&self, (top, left): (i64, i64)) -> Option<Point> {
+        let (row, column) = (usize::try_from(top).ok()?, usize::try_from(left).ok()?);
+        self.rows.get(row)?.get(column).copied()
+    }
+}
+
+pub fn frame_of(all: &[&Answered]) -> Option<Place> {
+    let reaches = all.iter().filter_map(|one| one.reach());
+    reaches.reduce(|one, other| one.joined(&other))
+}
+
+fn masked((one, other): (&Answered, &Answered), frame: &Place) -> Result<Masked, Failure> {
+    let width = u32::try_from(frame.width).map_err(Failure::too_large)?;
+    let mut masked = Masked {
+        one: Picture {
+            width,
+            rows: Vec::new(),
+        },
+        other: Picture {
+            width,
+            rows: Vec::new(),
+        },
+    };
+    for top in frame.top..frame.foot() {
+        let (mut of_one, mut of_the_other) = (Vec::new(), Vec::new());
+        for left in frame.left..frame.right() {
+            let (one_changed, under_one) = one.under_where_it_changed((top, left));
+            let (other_changed, under_other) = other.under_where_it_changed((top, left));
+            let shown = if one_changed || other_changed {
+                (under_one.unwrap_or(BEYOND), under_other.unwrap_or(BEYOND))
+            } else {
+                (UNCHANGED, UNCHANGED)
+            };
+            of_one.push(shown.0);
+            of_the_other.push(shown.1);
+        }
+        masked.one.rows.push(of_one);
+        masked.other.rows.push(of_the_other);
+    }
+    Ok(masked)
+}
+
+struct Masked {
+    one: Picture,
+    other: Picture,
+}
+
+fn squares_under_the_pointer(
+    pair: (&Answered, &Answered),
+    frame: &Place,
+) -> Result<Squares, Failure> {
+    let Masked { one, other } = masked(pair, frame)?;
+    Ok(squares_that_differ(&one, &other))
+}
+
+fn look_under_the_pointer(pair: (&Answered, &Answered), frame: &Place) -> Result<String, Failure> {
+    let Masked { one, other } = masked(pair, frame)?;
+    let whole = Place {
+        top: 0,
+        left: 0,
+        ..*frame
+    };
+    let look = look_of(&whole, &one, &other);
+    Ok(format!("{} {} {look}", frame.top, frame.left))
+}
+
+pub fn differ_under_the_pointer(pair: (&Answered, &Answered)) -> Result<bool, Failure> {
+    let Some(frame) = frame_of(&[pair.0, pair.1]) else {
+        return Ok(false);
+    };
+    Ok(!squares_under_the_pointer(pair, &frame)?.is_empty())
+}
+
+pub struct Difference {
+    pub part: Place,
+    pub look: String,
+}
+
+#[derive(Default)]
+pub struct Verdict {
+    pub difference: Option<Difference>,
+    pub unsteady: Vec<Place>,
+}
+
+pub fn verdict_under_the_pointer(
+    second: (&Answered, &Answered),
+    third: (&Answered, &Answered),
+) -> Result<Verdict, Failure> {
+    let Some(frame) = frame_of(&[second.0, second.1, third.0, third.1]) else {
+        return Ok(Verdict::default());
+    };
+    let corner = third.1.corner;
+    let on_the_screen = |place: Place| Place {
+        top: place.top + frame.top + corner.top,
+        left: place.left + frame.left + corner.left,
+        ..place
+    };
+    let mut unsteady = squares_under_the_pointer((second.0, third.0), &frame)?;
+    unsteady.extend(squares_under_the_pointer((second.1, third.1), &frame)?);
+    let between = squares_under_the_pointer(third, &frame)?;
+    let size = Size {
+        width: frame.width,
+        height: frame.height,
+    };
+    let mut verdict = Verdict {
+        difference: None,
+        unsteady: parts_of(&unsteady, size)
+            .into_iter()
+            .map(on_the_screen)
+            .collect(),
+    };
+    if between.difference(&unsteady).next().is_none() {
+        return Ok(verdict);
+    }
+    let told = frame_of(&[third.0, third.1]).unwrap_or(frame);
+    let part = Place {
+        top: told.top + corner.top,
+        left: told.left + corner.left,
+        ..told
+    };
+    verdict.difference = Some(Difference {
+        part: part.joined(&corner),
+        look: look_under_the_pointer(third, &told)?,
+    });
+    Ok(verdict)
+}
+
 pub fn look_of(place: &Place, before: &Picture, after: &Picture) -> String {
     let mut digest = Sha256::new();
     for picture in [before, after] {
@@ -345,8 +510,8 @@ pub fn cut_around(part: &Place, size: Size) -> Cut {
 #[cfg(test)]
 mod tests {
     use super::{
-        Failure, Picture, Place, Point, Size, cut_around, look_of, parts_of, squares_that_differ,
-        what_differs_in,
+        Answered, Failure, Picture, Place, Point, Size, cut_around, differ_under_the_pointer,
+        look_of, parts_of, squares_that_differ, verdict_under_the_pointer, what_differs_in,
     };
 
     const WHITE: Point = [255; 3];
@@ -578,5 +743,64 @@ mod tests {
         let picture = white(30, 20);
         assert!(picture.shows_one_color());
         assert!(!painted(&picture, at((19, 29), (1, 1)), [254; 3]).shows_one_color());
+    }
+
+    const RED: Point = [255, 0, 0];
+
+    const BLUE: Point = [0, 0, 255];
+
+    fn answered(corner: Place, (rest, color): (&Picture, Option<Point>)) -> Answered {
+        let pointed = at((corner.top + 10, corner.left + 10), (10, 10));
+        Answered {
+            corner,
+            rest: rest.clone(),
+            under: color.map_or_else(|| rest.clone(), |color| painted(rest, pointed, color)),
+        }
+    }
+
+    #[test]
+    fn the_points_that_the_pointer_changes_are_counted_from_the_corner_of_the_element() {
+        let rest = white(240, 240);
+        let other_rest = painted(&rest, at((0, 0), (240, 2)), [0; 3]);
+        let near = answered(at((0, 0), (48, 48)), (&rest, Some(RED)));
+        let far = answered(at((100, 120), (48, 48)), (&other_rest, Some(RED)));
+        assert!(!differ_under_the_pointer((&near, &far)).unwrap());
+        let other = answered(at((100, 120), (48, 48)), (&other_rest, Some(BLUE)));
+        assert!(differ_under_the_pointer((&near, &other)).unwrap());
+        let none = answered(at((100, 120), (48, 48)), (&other_rest, None));
+        assert!(differ_under_the_pointer((&near, &none)).unwrap());
+        assert!(!differ_under_the_pointer((&none, &none)).unwrap());
+    }
+
+    #[test]
+    fn a_difference_under_the_pointer_that_both_loads_show_is_told_with_its_part_on_the_screen() {
+        let rest = white(240, 240);
+        let corner = at((100, 120), (48, 48));
+        let before = answered(at((0, 0), (48, 48)), (&rest, Some(RED)));
+        let after = answered(corner, (&rest, Some(BLUE)));
+        let verdict = verdict_under_the_pointer((&before, &after), (&before, &after)).unwrap();
+        assert_eq!(verdict.unsteady, []);
+        let difference = verdict.difference.unwrap();
+        assert_eq!(difference.part, corner);
+        let elsewhere = answered(at((0, 40), (48, 48)), (&rest, Some(BLUE)));
+        let other = verdict_under_the_pointer((&before, &elsewhere), (&before, &elsewhere));
+        assert_eq!(other.unwrap().difference.unwrap().look, difference.look);
+        let green = answered(corner, (&rest, Some([0, 255, 0])));
+        let another = verdict_under_the_pointer((&before, &green), (&before, &green));
+        assert_ne!(another.unwrap().difference.unwrap().look, difference.look);
+    }
+
+    #[test]
+    fn a_difference_under_the_pointer_that_one_build_draws_at_one_load_is_unsteady() {
+        let rest = white(240, 240);
+        let corner = at((100, 120), (48, 48));
+        let before = answered(at((0, 0), (48, 48)), (&rest, Some(RED)));
+        let after = answered(corner, (&rest, Some(BLUE)));
+        let again = answered(corner, (&rest, Some(RED)));
+        let verdict = verdict_under_the_pointer((&before, &after), (&before, &again)).unwrap();
+        assert!(verdict.difference.is_none());
+        assert_eq!(verdict.unsteady, [at((110, 130), (10, 10))]);
+        let still = verdict_under_the_pointer((&before, &again), (&before, &again)).unwrap();
+        assert!(still.difference.is_none() && still.unsteady.is_empty());
     }
 }
