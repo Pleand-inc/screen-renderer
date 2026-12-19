@@ -1,0 +1,142 @@
+[
+  {
+    "requirement": "The tool draws with the one version of the engine that it names",
+    "scenario": "The first run and the second",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "an_engine_is_installed_whole_after_two_that_were_cut_off_and_by_two_runs_at_once"
+  },
+  {
+    "requirement": "The tool draws with the one version of the engine that it names",
+    "scenario": "A comparison without the engine",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "a_comparison_downloads_the_engine_that_its_cache_does_not_hold"
+  },
+  {
+    "requirement": "The engine is kept in a cache folder of the user",
+    "scenario": "Each place",
+    "kind": "test",
+    "path": "src/engine/archive.rs",
+    "name": "the_cache_stands_in_the_folder_of_the_system_or_in_the_one_that_is_named"
+  },
+  {
+    "requirement": "An engine that did not arrive whole is never drawn with",
+    "scenario": "Another archive",
+    "kind": "test",
+    "path": "src/engine/archive.rs",
+    "name": "an_archive_with_another_sum_leaves_no_engine"
+  },
+  {
+    "requirement": "An engine that did not arrive whole is never drawn with",
+    "scenario": "A host that cannot be reached, and one that falls silent",
+    "kind": "test",
+    "path": "src/engine/archive.rs",
+    "name": "a_host_that_cannot_be_reached_and_one_that_falls_silent_leave_no_engine"
+  },
+  {
+    "requirement": "An engine that did not arrive whole is never drawn with",
+    "scenario": "A download that was cut off",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "an_engine_is_installed_whole_after_two_that_were_cut_off_and_by_two_runs_at_once"
+  },
+  {
+    "requirement": "An engine that did not arrive whole is never drawn with",
+    "scenario": "Two runs at once",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "an_engine_is_installed_whole_after_two_that_were_cut_off_and_by_two_runs_at_once"
+  },
+  {
+    "requirement": "A system without an engine is refused",
+    "scenario": "Each system that is named",
+    "kind": "test",
+    "path": "src/engine/archive.rs",
+    "name": "each_system_that_is_named_has_an_archive_of_its_own"
+  },
+  {
+    "requirement": "A system without an engine is refused",
+    "scenario": "A system that is not named",
+    "kind": "test",
+    "path": "src/engine/archive.rs",
+    "name": "a_system_that_is_not_named_is_refused_by_its_name"
+  },
+  {
+    "requirement": "The engine shows nothing to a person",
+    "scenario": "What appears while pictures are taken",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_taken"
+  },
+  {
+    "requirement": "The engine shows nothing to a person",
+    "scenario": "A screen that plays a sound",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "a_screen_that_plays_a_sound_is_compared"
+  },
+  {
+    "requirement": "Each load of a screen starts clean",
+    "scenario": "A screen that counts its visits",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "each_load_starts_with_the_cookies_of_its_scene_and_empty_storage"
+  },
+  {
+    "requirement": "Each load of a screen starts clean",
+    "scenario": "Where the engine writes",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "the_profile_of_the_engine_is_in_a_folder_of_the_run_that_is_gone_at_its_end"
+  },
+  {
+    "requirement": "The engine reaches the hosts of the two apps alone",
+    "scenario": "A screen that asks another host",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "another_host_is_not_asked_and_the_screen_is_compared"
+  },
+  {
+    "requirement": "The engine reaches the hosts of the two apps alone",
+    "scenario": "A screen that asks another port",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "another_port_of_the_host_is_asked"
+  },
+  {
+    "requirement": "The engine reaches the hosts of the two apps alone",
+    "scenario": "The connections of the engine",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "the_engine_listens_on_no_port_and_connects_to_the_two_apps_alone"
+  },
+  {
+    "requirement": "The sandbox is left out only when it is asked for",
+    "scenario": "A system that gives no sandbox",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "an_engine_that_ends_at_its_start_is_told_with_what_it_said"
+  },
+  {
+    "requirement": "The sandbox is left out only when it is asked for",
+    "scenario": "The flag",
+    "kind": "test",
+    "path": "src/engine/pipe.rs",
+    "name": "the_engine_is_started_without_its_sandbox_only_when_it_is_asked_for"
+  },
+  {
+    "requirement": "An engine that ends during a run is started anew",
+    "scenario": "An engine that is killed once",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "an_engine_that_is_killed_is_started_anew_and_its_screen_compared"
+  },
+  {
+    "requirement": "An engine that ends during a run is started anew",
+    "scenario": "A screen that ends each engine",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "a_screen_that_ends_each_engine_is_named_and_the_others_are_compared"
+  }
+]
