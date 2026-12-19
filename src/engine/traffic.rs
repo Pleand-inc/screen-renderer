@@ -1,0 +1,190 @@
+use std::collections::BTreeSet;
+
+use serde::Deserialize;
+
+#[derive(Debug, PartialEq)]
+pub enum Event {
+    Asked(String),
+    Ended(String),
+    Answered { frame: String, status: u32 },
+    Loaded,
+    DialogOpened,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Named {
+    method: Option<String>,
+    session_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct With<Params> {
+    params: Params,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OfARequest {
+    request_id: String,
+}
+
+#[derive(Deserialize)]
+struct Response {
+    status: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OfAResponse {
+    r#type: String,
+    frame_id: Option<String>,
+    response: Response,
+}
+
+fn id_in(text: &[u8]) -> serde_json::Result<String> {
+    serde_json::from_slice::<With<OfARequest>>(text).map(|event| event.params.request_id)
+}
+
+impl Event {
+    pub fn read(text: &[u8]) -> serde_json::Result<Option<(String, Self)>> {
+        let named = serde_json::from_slice::<Named>(text)?;
+        let (Some(method), Some(session)) = (named.method, named.session_id) else {
+            return Ok(None);
+        };
+        let event = match method.as_str() {
+            "Network.requestWillBeSent" => Self::Asked(id_in(text)?),
+            "Network.loadingFinished" | "Network.loadingFailed" => Self::Ended(id_in(text)?),
+            "Network.responseReceived" => {
+                let OfAResponse {
+                    r#type,
+                    frame_id,
+                    response,
+                } = serde_json::from_slice::<With<OfAResponse>>(text)?.params;
+                match frame_id {
+                    Some(frame) if r#type == "Document" => Self::Answered {
+                        frame,
+                        status: response.status,
+                    },
+                    Some(_) | None => return Ok(None),
+                }
+            }
+            "Page.loadEventFired" => Self::Loaded,
+            "Page.javascriptDialogOpening" => Self::DialogOpened,
+            _ => return Ok(None),
+        };
+        Ok(Some((session, event)))
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Traffic {
+    open: BTreeSet<String>,
+    answers: Vec<(String, u32)>,
+    pub loaded: bool,
+}
+
+impl Traffic {
+    pub fn note(&mut self, event: Event) {
+        match event {
+            Event::Asked(request) => {
+                self.open.insert(request);
+            }
+            Event::Ended(request) => {
+                self.open.remove(&request);
+            }
+            Event::Answered { frame, status } => self.answers.push((frame, status)),
+            Event::Loaded => self.loaded = true,
+            Event::DialogOpened => {}
+        }
+    }
+
+    pub fn is_quiet(&self) -> bool {
+        self.open.is_empty()
+    }
+
+    pub fn status_of(&self, frame: &str) -> Option<u32> {
+        let mut answers = self.answers.iter().rev();
+        answers
+            .find(|(of, _)| of == frame)
+            .map(|(_, status)| *status)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Event, Traffic};
+
+    fn read(text: &str) -> Option<(String, Event)> {
+        Event::read(text.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn each_event_that_is_followed_is_read_with_its_session() {
+        let of = |method: &str, params: &str| {
+            read(&format!(
+                r#"{{"method": "{method}", "sessionId": "s", "params": {params}}}"#
+            ))
+        };
+        let request = r#"{"requestId": "r", "type": "Fetch"}"#;
+        let answer = |kind| {
+            format!(
+                r#"{{"requestId": "r", "type": "{kind}", "frameId": "f", "response": {{"status": 404}}}}"#
+            )
+        };
+        let is = |event| Some(("s".to_string(), event));
+        assert_eq!(
+            of("Network.requestWillBeSent", request),
+            is(Event::Asked("r".to_string()))
+        );
+        assert_eq!(
+            of("Network.loadingFinished", request),
+            is(Event::Ended("r".to_string()))
+        );
+        assert_eq!(
+            of("Network.loadingFailed", request),
+            is(Event::Ended("r".to_string()))
+        );
+        assert_eq!(of("Page.loadEventFired", "{}"), is(Event::Loaded));
+        assert_eq!(
+            of("Page.javascriptDialogOpening", "{}"),
+            is(Event::DialogOpened)
+        );
+        let answered = Event::Answered {
+            frame: "f".to_string(),
+            status: 404,
+        };
+        assert_eq!(
+            of("Network.responseReceived", &answer("Document")),
+            is(answered)
+        );
+        assert_eq!(of("Network.responseReceived", &answer("Image")), None);
+        assert_eq!(of("Page.frameNavigated", "{}"), None);
+        assert_eq!(read(r#"{"id": 1, "sessionId": "s", "result": {}}"#), None);
+    }
+
+    #[test]
+    fn a_page_is_quiet_when_each_request_has_ended() {
+        let mut traffic = Traffic::default();
+        assert!(traffic.is_quiet());
+        traffic.note(Event::Asked("1".to_string()));
+        traffic.note(Event::Asked("2".to_string()));
+        traffic.note(Event::Ended("1".to_string()));
+        assert!(!traffic.is_quiet());
+        traffic.note(Event::Ended("2".to_string()));
+        assert!(traffic.is_quiet());
+    }
+
+    #[test]
+    fn the_status_of_a_frame_is_that_of_its_last_answer() {
+        let mut traffic = Traffic::default();
+        for (frame, status) in [("f", 307), ("f", 200), ("other", 500)] {
+            traffic.note(Event::Answered {
+                frame: frame.to_string(),
+                status,
+            });
+        }
+        assert_eq!(traffic.status_of("f"), Some(200));
+        assert_eq!(traffic.status_of("none"), None);
+    }
+}

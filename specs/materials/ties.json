@@ -1,0 +1,303 @@
+[
+  {
+    "requirement": "The materials hold each change with its pages and its pictures",
+    "scenario": "A change of two pages",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_change_holds_its_pages_with_their_titles_and_the_screen_that_is_shown"
+  },
+  {
+    "requirement": "The materials hold each change with its pages and its pictures",
+    "scenario": "The paths of the files",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "each_path_leads_to_its_file_after_the_folder_moved_and_each_file_is_named"
+  },
+  {
+    "requirement": "The materials hold each change with its pages and its pictures",
+    "scenario": "What the file holds beside facts",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "the_materials_say_what_was_compared_with_what_and_when"
+  },
+  {
+    "requirement": "The same builds give a change the same number",
+    "scenario": "Changes on as many screens and on fewer",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "the_changes_have_the_same_numbers_at_each_run"
+  },
+  {
+    "requirement": "A cut shows the changed part with what stands around it",
+    "scenario": "A small part and a high one",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_cut_holds_a_small_part_whole_and_700_pixels_of_a_high_one"
+  },
+  {
+    "requirement": "A cut shows the changed part with what stands around it",
+    "scenario": "A part at the edge",
+    "kind": "test",
+    "path": "src/points.rs",
+    "name": "a_cut_ends_at_the_edges_of_the_picture"
+  },
+  {
+    "requirement": "A cut shows the changed part with what stands around it",
+    "scenario": "A part below the end of the screen before",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_cut_below_the_end_of_the_screen_before_is_transparent"
+  },
+  {
+    "requirement": "The materials hold how the elements differ",
+    "scenario": "One class on many screens",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "one_style_on_many_screens_is_told_once"
+  },
+  {
+    "requirement": "The materials hold how the elements differ",
+    "scenario": "A text, a new element and one that is gone",
+    "kind": "test",
+    "path": "src/elements.rs",
+    "name": "a_text_a_new_element_and_one_that_is_gone_are_told_and_nothing_beside_them"
+  },
+  {
+    "requirement": "The materials hold how the elements differ",
+    "scenario": "A field",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "the_text_of_a_field_is_its_value_or_its_placeholder"
+  },
+  {
+    "requirement": "The materials hold how the elements differ",
+    "scenario": "A size with no other difference",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_picture_that_became_wider_is_told_with_its_size"
+  },
+  {
+    "requirement": "The materials hold how the elements differ",
+    "scenario": "An element that moved",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "an_element_that_only_moved_has_no_difference"
+  },
+  {
+    "requirement": "A difference is told of the element that it comes from",
+    "scenario": "A color that is taken over",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_color_that_is_taken_over_is_told_of_the_element_above"
+  },
+  {
+    "requirement": "A difference is told of the element that it comes from",
+    "scenario": "A gap",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_gap_is_told_without_the_size_of_what_holds_it"
+  },
+  {
+    "requirement": "What has no elements of its own is compared by its picture alone",
+    "scenario": "Each of the four",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "what_has_no_elements_of_its_own_is_told_with_its_cuts_alone"
+  },
+  {
+    "requirement": "The materials tell what is wider than its place",
+    "scenario": "A new button that does not fit",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_new_button_that_stands_out_of_its_card_is_told_on_each_side"
+  },
+  {
+    "requirement": "The materials tell what is wider than its place",
+    "scenario": "What was so before, and what is so no more",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "an_overflow_is_told_when_it_became_another_one"
+  },
+  {
+    "requirement": "The materials tell what is wider than its place",
+    "scenario": "One pixel",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_text_that_is_one_pixel_wider_than_its_box_does_not_overflow"
+  },
+  {
+    "requirement": "The materials tell what is wider than its place",
+    "scenario": "A text that is higher than its box",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_text_that_is_higher_than_its_box_does_not_overflow"
+  },
+  {
+    "requirement": "The materials tell what is wider than its place",
+    "scenario": "A new screen",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "what_does_not_fit_in_a_new_screen_is_told_with_its_look"
+  },
+  {
+    "requirement": "The materials tell which text broke into short lines",
+    "scenario": "A text at the bound",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_text_that_broke_into_short_lines_is_told_at_the_bound_alone"
+  },
+  {
+    "requirement": "The materials tell which text broke into short lines",
+    "scenario": "What was broken before",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_text_that_was_broken_before_is_not_told"
+  },
+  {
+    "requirement": "The materials tell which text broke into short lines",
+    "scenario": "A new button and a new screen",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_new_button_and_a_new_screen_tell_their_broken_text"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "Two changes on one screen",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "each_of_two_changes_names_the_difference_that_explains_it"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "An element that is new and one that is gone",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "an_element_that_is_new_has_no_place_before_and_one_that_is_gone_none_after"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "A picture that was replaced",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_picture_that_was_replaced_names_no_difference_and_its_screen_is_told"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "A part that reaches out of a section",
+    "kind": "test",
+    "path": "src/elements.rs",
+    "name": "a_layout_a_size_and_an_overflow_do_not_count_for_a_part_inside_what_they_hold"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "A layout that moved one of two parts",
+    "kind": "test",
+    "path": "src/elements.rs",
+    "name": "a_layout_counts_in_what_it_holds_where_it_moved_something_that_is_seen"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "Colors of an element without a text",
+    "kind": "test",
+    "path": "src/elements.rs",
+    "name": "a_color_of_text_counts_only_for_an_element_that_shows_one_and_a_background_for_each"
+  },
+  {
+    "requirement": "A change holds the differences that explain its part",
+    "scenario": "A difference on one of two screens",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "of_two_screens_the_one_without_a_difference_is_named"
+  },
+  {
+    "requirement": "A change holds the place of each word that changed",
+    "scenario": "One word of a sentence",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_changed_word_has_its_place_and_one_that_stayed_has_none"
+  },
+  {
+    "requirement": "A change holds the place of each word that changed",
+    "scenario": "Words that were added",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "words_that_were_added_have_one_place_in_each_line"
+  },
+  {
+    "requirement": "A change holds the place of each word that changed",
+    "scenario": "A word that breaks at the end of a line",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "words_that_were_added_have_one_place_in_each_line"
+  },
+  {
+    "requirement": "A change holds the place of each word that changed",
+    "scenario": "A word below the end of the cut",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_word_below_the_end_of_the_cut_has_a_place_on_the_whole_picture"
+  },
+  {
+    "requirement": "The materials gather the words that changed",
+    "scenario": "One word in many places",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "words_are_gathered_by_texts_with_their_pages_and_changes"
+  },
+  {
+    "requirement": "The materials gather the words that changed",
+    "scenario": "A word that was added and taken out",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_word_that_was_added_and_taken_out_is_told_once_for_each"
+  },
+  {
+    "requirement": "A word is the same with another ending",
+    "scenario": "Words with a particle and with a sign",
+    "kind": "test",
+    "path": "src/words.rs",
+    "name": "the_signs_at_the_ends_of_a_word_do_not_count"
+  },
+  {
+    "requirement": "A word is the same with another ending",
+    "scenario": "Each particle",
+    "kind": "test",
+    "path": "src/words.rs",
+    "name": "each_particle_is_taken_off_where_both_words_end_in_one_of_its_use"
+  },
+  {
+    "requirement": "A word is the same with another ending",
+    "scenario": "A word that ends like a particle",
+    "kind": "test",
+    "path": "src/words.rs",
+    "name": "a_particle_stays_where_the_other_word_has_none_of_its_use"
+  },
+  {
+    "requirement": "The materials name the screens that are new or gone",
+    "scenario": "A new screen and one that is gone",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_new_screen_and_one_that_is_gone_are_told_with_a_picture_for_each_look"
+  },
+  {
+    "requirement": "The materials name the screens that are new or gone",
+    "scenario": "Screens that look the same",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "new_screens_that_look_the_same_in_each_look_stand_there_once"
+  },
+  {
+    "requirement": "The materials say what was compared",
+    "scenario": "The counts",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "the_materials_say_what_was_compared_with_what_and_when"
+  },
+  {
+    "requirement": "The materials say what was compared",
+    "scenario": "Screens that lead to a sign-in",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "a_screen_that_ends_at_another_address_is_compared_and_told_with_it"
+  }
+]

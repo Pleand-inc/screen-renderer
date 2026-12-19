@@ -1,0 +1,54 @@
+name: check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RUST_RELEASE: 1.100.1
+  NODE_RELEASE: 26.15.0
+  PNPM_RELEASE: 12.26.0
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: true
+      - name: Put Rust on the runner
+        run: |
+          rustup toolchain install "$RUST_RELEASE" --profile minimal --component rustfmt --component clippy
+          rustup default "$RUST_RELEASE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ env.NODE_RELEASE }}
+      - name: Put pnpm on the runner
+        run: npm install --global "pnpm@$PNPM_RELEASE"
+      - name: Install the packages of code-checks
+        working-directory: code-checks
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Fail when a file holds a comment
+        run: node code-checks/scripts/find-comments.ts
+      - name: Fail when a workflow runs on another runner or saves a cache that no push starts
+        run: node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04
+      - name: Fail when the code has another format
+        run: cargo fmt --check
+      - name: Build with the versions of the lock file
+        run: cargo build --locked --all-targets
+      - name: Fail when the lint finds something in the code
+        run: node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml
+      - name: Put a font with Korean on the runner
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends fonts-noto-cjk
+      - name: Run the tests with the engine
+        env:
+          SCREEN_RENDERER_WITHOUT_A_SANDBOX: "1"
+        run: cargo test --locked
+      - name: Build spec-units
+        working-directory: spec-units
+        run: cargo build --release --locked
+      - name: Fail when a spec or an open unit is not whole
+        run: spec-units/target/release/spec-units check

@@ -1,0 +1,117 @@
+#![cfg(test)]
+
+pub mod app;
+pub mod command;
+pub mod told;
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process;
+use std::time::Duration;
+
+use screen_renderer::{Comparison, Failure, Outcome, compare};
+
+use crate::support::app::App;
+use crate::support::told::Told;
+
+pub const WIDE: &str =
+    r#"{ "name": "wide", "width": 1440, "height": 900, "touch": false, "scheme": "light" }"#;
+
+pub const NARROW: &str =
+    r#"{ "name": "narrow", "width": 360, "height": 900, "touch": false, "scheme": "light" }"#;
+
+pub struct Trial {
+    pub before: App,
+    pub after: App,
+    pub looks: Vec<String>,
+    pub scenes: String,
+    pub screens: Vec<String>,
+    pub longest_wait: Duration,
+}
+
+pub fn screen(address: &str, (scene, before, after): (&str, bool, bool)) -> String {
+    format!(
+        r#"{{ "address": "{address}", "scene": "{scene}", "before": {before}, "after": {after} }}"#
+    )
+}
+
+pub fn folder_of(name: &str) -> PathBuf {
+    let folder = env::temp_dir().join(format!("screen-renderer-{name}-{}", process::id()));
+    if folder.exists() {
+        fs::remove_dir_all(&folder).unwrap();
+    }
+    fs::create_dir(&folder).unwrap();
+    folder
+}
+
+impl Trial {
+    pub fn of(before: App, after: App) -> Self {
+        Self {
+            before,
+            after,
+            looks: vec![WIDE.to_string()],
+            scenes: r#"{ "name": "plain", "cookies": [] }"#.to_string(),
+            screens: vec![screen("/", ("plain", true, true))],
+            longest_wait: Duration::from_mins(1),
+        }
+    }
+
+    pub fn of_bodies(before: &str, after: &str) -> Self {
+        Self::of(
+            App::of_pages(&[("/", before)]),
+            App::of_pages(&[("/", after)]),
+        )
+    }
+
+    pub fn on(self, addresses: &[&str]) -> Self {
+        let screens = addresses
+            .iter()
+            .map(|address| screen(address, ("plain", true, true)));
+        Self {
+            screens: screens.collect(),
+            ..self
+        }
+    }
+
+    pub fn in_looks(self, looks: &[&str]) -> Self {
+        Self {
+            looks: looks.iter().map(ToString::to_string).collect(),
+            ..self
+        }
+    }
+
+    pub fn request(&self) -> String {
+        format!(
+            r#"{{ "before": "{}", "after": "{}", "looks": [{}], "scenes": [{}], "screens": [{}] }}"#,
+            self.before.origin,
+            self.after.origin,
+            self.looks.join(", "),
+            self.scenes,
+            self.screens.join(", ")
+        )
+    }
+
+    pub fn tried_in(&self, folder: &Path) -> Result<Outcome, Failure> {
+        let request = folder.join("request.json");
+        fs::write(&request, self.request()).unwrap();
+        compare(&Comparison {
+            longest_wait: self.longest_wait,
+            without_a_sandbox: env::var_os("SCREEN_RENDERER_WITHOUT_A_SANDBOX").is_some(),
+            ..Comparison::of(request, folder.join("out"))
+        })
+    }
+
+    pub fn told(&self, name: &str) -> Told {
+        let folder = folder_of(name);
+        let outcome = self
+            .tried_in(&folder)
+            .unwrap_or_else(|failure| panic!("{failure}"));
+        assert_eq!(outcome.materials, folder.join("out/materials.json"));
+        Told::read(folder.join("out"))
+    }
+}
+
+pub fn that_writes(words: &str) -> String {
+    format!("<p id=said></p><script>document.querySelector('#said').textContent = {words}</script>")
+}
