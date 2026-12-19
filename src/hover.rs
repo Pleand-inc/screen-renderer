@@ -99,7 +99,7 @@ pub struct Hovering {
 
 pub struct Held {
     pub page: Page,
-    pub look: usize,
+    pub opened_in: usize,
     pub left_changed: bool,
 }
 
@@ -418,7 +418,7 @@ impl Studio {
         let opened = self.open((job, look), build)?;
         Ok(opened.map(|page| Held {
             page,
-            look,
+            opened_in: look,
             left_changed: false,
         }))
     }
@@ -436,13 +436,13 @@ impl Studio {
             }
             None => return self.opened_for((job, look), build),
         };
-        if held.look != look
+        if held.opened_in != look
             && let Some(dressed) = self.looks.get(look)
         {
             let dressing = self.camera.dress(&held.page, dressed);
             dressing.map_err(build.page_fault())?;
         }
-        Ok(Ok(Held { look, ..held }))
+        Ok(Ok(held))
     }
 
     pub fn let_go(&mut self, held: Option<Held>, build: Build) -> Result<(), Fault> {

@@ -212,7 +212,9 @@ fn of_three_alike_buttons_that_the_build_after_adds_one_is_drawn_and_compared_wi
 #[test]
 fn a_screen_whose_hovers_do_not_differ_is_loaded_twice() {
     let page = "<style>a:hover { color: rgb(255, 0, 0) }</style><a href=/x>More</a>";
-    let trial = Trial::of_bodies(page, page).with_hovers();
+    let trial = Trial::of_bodies(page, page)
+        .in_looks(&[WIDE, NARROW])
+        .with_hovers();
     assert_eq!(trial.told("hover-two-loads").materials.changes, []);
     assert_eq!((loads_of(&trial.before), loads_of(&trial.after)), (2, 2));
 }
@@ -234,6 +236,23 @@ fn a_layer_that_one_load_draws_by_chance_is_no_change() {
         .with_hovers()
         .told("hover-by-chance");
     assert_eq!(told.materials.changes, []);
+}
+
+#[test]
+fn a_load_of_the_hovers_that_shows_one_color_in_one_build_gives_no_hover() {
+    let page = "<style>a:hover { color: rgb(255, 0, 0) }</style><a href=/x>More</a>";
+    let before = App::that_answers(by_load("hover-one-color-loads", move |load| {
+        if load == 2 {
+            String::new()
+        } else {
+            page.to_string()
+        }
+    }));
+    let told = Trial::of(before, App::of_pages(&[("/", page)]))
+        .with_hovers()
+        .told("hover-one-color");
+    assert_eq!(told.materials.changes, []);
+    assert_eq!(told.materials.hovers, []);
 }
 
 fn noted_where_the_pointer_enters(load: usize, links: &str) -> String {
@@ -304,10 +323,25 @@ fn a_number_under_the_pointer_that_the_server_writes_anew_differs_at_each_load()
     );
 }
 
+const MENU_THAT_STAYS: &str = "<style>button { all: unset } #menu { display: none; background: rgb(255, 0, 0) } #menu.open { display: block }</style><a href=/1 id=opens>Menu</a> <button>Two</button><div id=menu>Opened</div><script>opens.onmouseenter = () => menu.classList.add('open')</script>";
+
+#[test]
+fn a_menu_that_stays_in_both_builds_is_gone_from_the_pages_of_the_next_look() {
+    let told = Trial::of_bodies(MENU_THAT_STAYS, MENU_THAT_STAYS)
+        .in_looks(&[WIDE, NARROW])
+        .with_hovers()
+        .told("hover-menu-in-two-looks");
+    let not_hovered = told.materials.not_hovered.iter();
+    let named = not_hovered.map(|one| (one.look.as_str(), one.text.as_str()));
+    assert_eq!(
+        named.collect::<Vec<_>>(),
+        [("wide", "Two"), ("narrow", "Two")]
+    );
+}
+
 #[test]
 fn a_menu_that_stays_is_gone_from_the_page_of_the_next_look() {
-    let page = "<style>button { all: unset } #menu { display: none; background: rgb(255, 0, 0) } #menu.open { display: block }</style><a href=/1 id=opens>Menu</a> <button>Two</button><div id=menu>Opened</div><script>opens.onmouseenter = () => menu.classList.add('open')</script>";
-    let drawn = crate::support::Drawing::of_body(page)
+    let drawn = crate::support::Drawing::of_body(MENU_THAT_STAYS)
         .in_looks(&[WIDE, NARROW])
         .drawn("hovers-menu-in-two-looks");
     let not_hovered = drawn.materials.not_hovered.iter();

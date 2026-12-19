@@ -3,7 +3,7 @@
 use crate::hovers::compared::covered_in_the_build_before_alone;
 use crate::support::app::App;
 use crate::support::told::{Element, HoverValue, NotHovered, PageOfOneBuild, Place};
-use crate::support::{Drawing, Trial};
+use crate::support::{Drawing, Trial, hovered, screen};
 
 const BLUE: [u8; 3] = [0, 0, 255];
 
@@ -248,6 +248,17 @@ fn a_button_that_the_build_after_adds_is_held_among_the_hovers_alone() {
     for path in [&hovers[0].cuts.rest, &hovers[0].cuts.hover] {
         assert!(told.folder.join(path).is_file(), "{path}");
     }
+}
+
+#[test]
+fn an_element_covered_on_a_screen_of_the_build_after_alone_is_named_with_the_build_after() {
+    let page = "<style>a { display: block; width: 200px; height: 40px } .layer { position: absolute; left: 80px; top: 0; width: 40px; height: 40px; background: rgb(0, 0, 0) }</style><a href=/x>Covered</a><div class=layer></div><p>Words</p>";
+    let mut trial = Trial::of(App::of_pages(&[]), App::of_pages(&[("/new", page)]));
+    trial.screens = vec![hovered(&screen("/new", ("plain", false, true)))];
+    let told = trial.told("not-hovered-in-the-build-after-alone");
+    let named = told.materials.not_hovered.iter();
+    let named = named.map(|one| (one.text.as_str(), one.build.as_deref()));
+    assert_eq!(named.collect::<Vec<_>>(), [("Covered", Some("after"))]);
 }
 
 #[test]

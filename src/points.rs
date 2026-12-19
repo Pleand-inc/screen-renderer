@@ -785,6 +785,9 @@ mod tests {
         let elsewhere = answered(at((0, 40), (48, 48)), (&rest, Some(BLUE)));
         let other = verdict_under_the_pointer((&before, &elsewhere), (&before, &elsewhere));
         assert_eq!(other.unwrap().difference.unwrap().look, difference.look);
+        let green = answered(corner, (&rest, Some([0, 255, 0])));
+        let another = verdict_under_the_pointer((&before, &green), (&before, &green));
+        assert_ne!(another.unwrap().difference.unwrap().look, difference.look);
     }
 
     #[test]
