@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use crate::elements::Sides;
 use crate::engine::pipe::{self, Inbox, Incoming, Start};
+use crate::hover::HoversOfAScreen;
 use crate::page::{self, Camera, Settings, answers_at};
 use crate::request::{Request, Screen, host_of};
 use crate::screen::{self, Build, Builds, Compared, Fault, Job, Reason, Seen, Studio, Unfit};
@@ -52,15 +53,64 @@ pub struct Plan {
     pub begun_at: u64,
 }
 
-enum Said {
-    Compared(Compared),
+pub trait Work: Sync {
+    type Done: Send;
+
+    fn done(&self, studio: &mut Studio, job: &Job) -> Result<Self::Done, Fault>;
+
+    fn without_a_picture(&self, studio: &Studio, of: (&Job, Build)) -> Self::Done;
+}
+
+pub struct Comparing;
+
+pub struct HoveringAlone;
+
+impl Work for Comparing {
+    type Done = Compared;
+
+    fn done(&self, studio: &mut Studio, job: &Job) -> Result<Compared, Fault> {
+        studio.compare(job)
+    }
+
+    fn without_a_picture(&self, studio: &Studio, (job, build): (&Job, Build)) -> Compared {
+        let unfit = Unfit {
+            build: Builds::of(build),
+            reason: Reason::NoPicture,
+        };
+        let looks = studio.looks.iter();
+        Compared {
+            number: job.number,
+            facts: Sides::default(),
+            looks: looks.map(|_| Seen::Unfit(vec![unfit])).collect(),
+        }
+    }
+}
+
+impl Work for HoveringAlone {
+    type Done = HoversOfAScreen;
+
+    fn done(&self, studio: &mut Studio, job: &Job) -> Result<HoversOfAScreen, Fault> {
+        studio.hovers_alone(job, Build::After)
+    }
+
+    fn without_a_picture(&self, studio: &Studio, (job, build): (&Job, Build)) -> HoversOfAScreen {
+        let unfit = Unfit {
+            build: Builds::of(build),
+            reason: Reason::NoPicture,
+        };
+        HoversOfAScreen::unfit(job, (&studio.looks, unfit))
+    }
+}
+
+enum Said<Done> {
+    Done(usize, Done),
     NoPicture(String),
     Failed(Failure),
 }
 
-struct Report {
+struct Report<Done> {
     lane: usize,
-    said: Said,
+    said: Said<Done>,
 }
 
 struct Lane {
@@ -110,9 +160,13 @@ fn ends_the_run(failure: &screen::Failure) -> bool {
     }
 }
 
-fn tried(studio: &mut Studio, job: &Job) -> Result<Result<Compared, Build>, Failure> {
-    match studio.compare(job) {
-        Ok(compared) => Ok(Ok(compared)),
+fn tried<W: Work>(
+    work: &W,
+    studio: &mut Studio,
+    job: &Job,
+) -> Result<Result<W::Done, Build>, Failure> {
+    match work.done(studio, job) {
+        Ok(done) => Ok(Ok(done)),
         Err(fault) if ends_the_run(&fault.failure) => Err(Failure::Screen(fault.failure)),
         Err(Fault { build, failure }) => {
             eprintln!("`{}` gave no picture: {failure}", job.screen.address);
@@ -122,29 +176,18 @@ fn tried(studio: &mut Studio, job: &Job) -> Result<Result<Compared, Build>, Fail
     }
 }
 
-fn compared_or_named(
-    studio: &mut Studio,
-    job: &Job,
-    say: impl Fn(Said),
-) -> Result<Compared, Failure> {
-    if let Ok(compared) = tried(studio, job)? {
-        return Ok(compared);
+fn done_or_named<W: Work>(
+    work: &W,
+    (studio, job): (&mut Studio, &Job),
+    say: impl Fn(Said<W::Done>),
+) -> Result<W::Done, Failure> {
+    if let Ok(done) = tried(work, studio, job)? {
+        return Ok(done);
     }
     say(Said::NoPicture(job.screen.address.clone()));
-    Ok(match tried(studio, job)? {
-        Ok(compared) => compared,
-        Err(build) => {
-            let unfit = Unfit {
-                build: Builds::of(build),
-                reason: Reason::NoPicture,
-            };
-            let looks = studio.looks.iter();
-            Compared {
-                number: job.number,
-                facts: Sides::default(),
-                looks: looks.map(|_| Seen::Unfit(vec![unfit])).collect(),
-            }
-        }
+    Ok(match tried(work, studio, job)? {
+        Ok(done) => done,
+        Err(build) => work.without_a_picture(studio, (job, build)),
     })
 }
 
@@ -175,16 +218,16 @@ impl Plan {
         })
     }
 
-    fn serve(
+    fn serve<W: Work>(
         &self,
-        (lane, inbox, jobs): (usize, Inbox, Receiver<Job>),
-        say: impl Fn(Said),
+        (work, lane, inbox): (&W, usize, Inbox),
+        (jobs, say): (Receiver<Job>, impl Fn(Said<W::Done>)),
     ) -> Result<(), Failure> {
         let mut studio = self.studio(lane, inbox)?;
         let mut served = Ok(());
         for job in jobs {
-            match compared_or_named(&mut studio, &job, &say) {
-                Ok(compared) => say(Said::Compared(compared)),
+            match done_or_named(work, (&mut studio, &job), &say) {
+                Ok(done) => say(Said::Done(job.number, done)),
                 Err(failure) => {
                     served = Err(failure);
                     break;
@@ -210,7 +253,7 @@ impl Plan {
         screens.map(job).collect()
     }
 
-    pub fn carried_out(&self) -> Result<Vec<Compared>, Failure> {
+    pub fn carried_out<W: Work>(&self, work: &W) -> Result<Vec<W::Done>, Failure> {
         let mut jobs = self.jobs().into_iter();
         let (reports, heard) = channel();
         thread::scope(|scope| {
@@ -231,7 +274,7 @@ impl Plan {
                 let reports = reports.clone();
                 scope.spawn(move || {
                     let say = |said| drop(reports.send(Report { lane, said }));
-                    if let Err(failure) = self.serve((lane, inbox, job_receiver), say) {
+                    if let Err(failure) = self.serve((work, lane, inbox), (job_receiver, say)) {
                         say(Said::Failed(failure));
                     }
                 });
@@ -259,18 +302,18 @@ impl Lane {
     }
 }
 
-fn gather(
-    heard: &Receiver<Report>,
+fn gather<Done>(
+    heard: &Receiver<Report<Done>>,
     lanes: &mut [Lane],
     mut jobs: impl Iterator<Item = Job>,
-) -> Result<Vec<Compared>, Failure> {
+) -> Result<Vec<Done>, Failure> {
     let mut gathered = Vec::new();
     let mut without_a_picture = 0;
     let mut failed = None;
     for Report { lane, said } in heard {
         let failure = match said {
-            Said::Compared(compared) => {
-                gathered.push(compared);
+            Said::Done(number, done) => {
+                gathered.push((number, done));
                 let next = if failed.is_none() { jobs.next() } else { None };
                 if let Some(lane) = lanes.get_mut(lane) {
                     lane.hand(next);
@@ -293,6 +336,7 @@ fn gather(
             }
         }
     }
-    gathered.sort_by_key(|compared| compared.number);
+    gathered.sort_by_key(|(number, _)| *number);
+    let gathered = gathered.into_iter().map(|(_, done)| done).collect();
     failed.map_or(Ok(gathered), Err)
 }

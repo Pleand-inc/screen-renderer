@@ -199,6 +199,137 @@ pub struct Told {
     pub materials: Materials,
 }
 
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct PageOfOneBuild {
+    pub path: String,
+    pub address: String,
+    pub title: String,
+    pub scenes: Vec<String>,
+    pub screens: usize,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct Element {
+    pub tag: String,
+    pub text: String,
+    pub place: Place,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CutsOfAHover {
+    pub rest: String,
+    pub hover: String,
+    pub place: Place,
+    pub holds_the_part: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct States {
+    pub rest: String,
+    pub hover: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct HoverValue {
+    pub style: String,
+    pub rest: String,
+    pub hover: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Hover {
+    pub number: usize,
+    pub look: String,
+    pub screens: usize,
+    pub pages: Vec<PageOfOneBuild>,
+    pub shown: Shown,
+    pub element: Element,
+    pub cuts: CutsOfAHover,
+    pub pictures: States,
+    pub values: Vec<HoverValue>,
+    pub changes_points: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct NotHovered {
+    pub tag: String,
+    pub text: String,
+    pub place: Place,
+    pub address: String,
+    pub scene: String,
+    pub look: String,
+    pub reason: String,
+    pub build: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct NotDrawn {
+    pub address: String,
+    pub scene: String,
+    pub look: String,
+    pub reason: String,
+    pub status: Option<u32>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct MaterialsOfOneBuild {
+    pub version: u32,
+    pub tool: String,
+    pub engine: String,
+    pub begun_at: String,
+    pub app: String,
+    pub looks: Vec<Look>,
+    pub drawn: usize,
+    pub not_compared: Vec<NotDrawn>,
+    pub hovers: Vec<Hover>,
+    pub not_hovered: Vec<NotHovered>,
+    pub files: Files,
+}
+
+pub struct Drawn {
+    pub folder: PathBuf,
+    pub materials: MaterialsOfOneBuild,
+}
+
+impl Drawn {
+    pub fn read(folder: PathBuf) -> Self {
+        let text = fs::read_to_string(folder.join("materials.json")).unwrap();
+        let materials = serde_json::from_str(&text).unwrap();
+        Self { folder, materials }
+    }
+
+    pub fn picture(&self, name: &str) -> Picture {
+        picture_in(&self.folder, name)
+    }
+
+    pub fn texts(&self) -> Vec<String> {
+        let hovers = self.materials.hovers.iter();
+        hovers.map(|hover| hover.element.text.clone()).collect()
+    }
+}
+
+fn picture_in(folder: &std::path::Path, name: &str) -> Picture {
+    let mut decoder = png::Decoder::new(
+        fs::File::open(folder.join(name))
+            .map(std::io::BufReader::new)
+            .unwrap(),
+    );
+    decoder.set_transformations(png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().unwrap();
+    let mut bytes = vec![0; reader.output_buffer_size().unwrap()];
+    let frame = reader.next_frame(&mut bytes).unwrap();
+    Picture {
+        width: frame.width.try_into().unwrap(),
+        height: frame.height.try_into().unwrap(),
+        points: bytes[..frame.buffer_size()].as_chunks().0.to_vec(),
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Picture {
     pub width: usize,
@@ -227,20 +358,7 @@ impl Told {
     }
 
     pub fn picture(&self, name: &str) -> Picture {
-        let mut decoder = png::Decoder::new(
-            fs::File::open(self.folder.join(name))
-                .map(std::io::BufReader::new)
-                .unwrap(),
-        );
-        decoder.set_transformations(png::Transformations::ALPHA);
-        let mut reader = decoder.read_info().unwrap();
-        let mut bytes = vec![0; reader.output_buffer_size().unwrap()];
-        let frame = reader.next_frame(&mut bytes).unwrap();
-        Picture {
-            width: frame.width.try_into().unwrap(),
-            height: frame.height.try_into().unwrap(),
-            points: bytes[..frame.buffer_size()].as_chunks().0.to_vec(),
-        }
+        picture_in(&self.folder, name)
     }
 
     pub fn kinds(&self) -> Vec<String> {

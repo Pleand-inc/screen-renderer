@@ -110,7 +110,14 @@ pub struct Fault {
 }
 
 impl Build {
-    fn page_fault(self) -> impl Fn(page::Failure) -> Fault {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Before => "before",
+            Self::After => "after",
+        }
+    }
+
+    pub fn page_fault(self) -> impl Fn(page::Failure) -> Fault {
         move |cause| Fault {
             build: self,
             failure: Failure::Page(cause),
@@ -182,11 +189,7 @@ struct Opened {
 }
 
 pub fn name_of_a_picture((number, look): (usize, usize), build: Build) -> String {
-    let build = match build {
-        Build::Before => "before",
-        Build::After => "after",
-    };
-    format!("{}-{}-{build}.png", number + 1, look + 1)
+    format!("{}-{}-{}.png", number + 1, look + 1, build.name())
 }
 
 fn unfit_in_both(before: &Opened, after: &Opened) -> Option<Unfit> {
@@ -220,7 +223,7 @@ impl Studio {
         }
     }
 
-    fn visit(&self, job: &Job, build: Build) -> Visit {
+    pub fn visit(&self, job: &Job, build: Build) -> Visit {
         let origin = match build {
             Build::Before => &self.origins.before,
             Build::After => &self.origins.after,
@@ -296,12 +299,12 @@ impl Studio {
         Ok((seen, Some(facts)))
     }
 
-    fn keep(&self, name: &str, bytes: &[u8]) -> Result<(), Failure> {
+    pub fn keep(&self, name: &str, bytes: &[u8]) -> Result<(), Failure> {
         let path = self.pictures.join(name);
         fs::write(&path, bytes).map_err(|cause| Failure::NotKept(path, cause))
     }
 
-    fn open(
+    pub fn open(
         &mut self,
         (job, look): (&Job, usize),
         build: Build,
@@ -322,7 +325,7 @@ impl Studio {
         Ok(Ok(page))
     }
 
-    fn close(&mut self, page: Page, build: Build) -> Result<(), Fault> {
+    pub fn close(&mut self, page: Page, build: Build) -> Result<(), Fault> {
         self.camera.close(page).map_err(build.page_fault())
     }
 

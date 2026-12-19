@@ -1,0 +1,465 @@
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::elements::names_of_the_styles;
+use crate::page::{self, Camera, Facts, Page, Taken};
+use crate::place::Place;
+use crate::points::{self, Picture, Size, look_of, squares_that_differ, what_differs_in};
+use crate::request::Look;
+use crate::screen::{self, Build, Builds, Fault, Job, Reason as Unfitting, Studio, Unfit};
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Pressable {
+    pub tag: String,
+    pub text: String,
+    pub place: Place,
+    #[serde(skip_serializing)]
+    pub styles: Vec<String>,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Kind {
+    tag: String,
+    styles: Vec<String>,
+    width: i64,
+    height: i64,
+}
+
+impl Pressable {
+    pub fn kind(&self) -> Kind {
+        Kind {
+            tag: self.tag.clone(),
+            styles: self.styles.clone(),
+            width: self.place.width,
+            height: self.place.height,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Middle {
+    pub x: f64,
+    pub y: f64,
+    pub is_covered: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+pub enum Reason {
+    #[serde(rename = "covered")]
+    Covered,
+    #[serde(rename = "page changed")]
+    PageChanged,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+pub struct Value {
+    pub style: String,
+    pub rest: String,
+    pub hover: String,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Points {
+    pub place: Place,
+    pub look: String,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Answer {
+    kind: Kind,
+    points: Option<Points>,
+}
+
+pub struct Rest {
+    pub taken: Taken,
+    pub picture: Picture,
+    pub pressable: Vec<Pressable>,
+}
+
+pub struct Under {
+    pub pressable: usize,
+    pub taken: Taken,
+    pub values: Vec<Value>,
+    pub points: Option<Points>,
+}
+
+pub enum Hovered {
+    Under(Under),
+    Not { pressable: usize, reason: Reason },
+}
+
+#[derive(Debug)]
+pub enum Failure {
+    Page(page::Failure),
+    Picture(points::Failure),
+}
+
+impl From<Failure> for screen::Failure {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Page(cause) => Self::Page(cause),
+            Failure::Picture(cause) => Self::Picture(cause),
+        }
+    }
+}
+
+pub struct Hover {
+    pub element: Pressable,
+    pub values: Vec<Value>,
+    pub points: Option<Points>,
+    pub pictures: Kept,
+}
+
+impl Hover {
+    pub fn answer(&self) -> Answer {
+        let element = self.element.place;
+        let from_the_corner = |points: &Points| Points {
+            place: Place {
+                top: points.place.top - element.top,
+                left: points.place.left - element.left,
+                ..points.place
+            },
+            look: points.look.clone(),
+        };
+        Answer {
+            kind: self.element.kind(),
+            points: self.points.as_ref().map(from_the_corner),
+        }
+    }
+}
+
+pub struct Kept {
+    pub rest: String,
+    pub hover: String,
+}
+
+pub struct NotHovered {
+    pub element: Pressable,
+    pub reason: Reason,
+}
+
+pub struct Drawn {
+    pub hovers: Vec<Hover>,
+    pub not_hovered: Vec<NotHovered>,
+}
+
+pub enum OfALook {
+    WithoutAPointer,
+    Unfit(Unfit),
+    Drawn(Drawn),
+}
+
+pub struct HoversOfAScreen {
+    pub number: usize,
+    pub facts: Option<Facts>,
+    pub looks: Vec<OfALook>,
+}
+
+impl HoversOfAScreen {
+    pub fn unfit(job: &Job, (looks, unfit): (&[Look], Unfit)) -> Self {
+        let of = |look: &Look| {
+            if look.touch {
+                OfALook::WithoutAPointer
+            } else {
+                OfALook::Unfit(unfit)
+            }
+        };
+        Self {
+            number: job.number,
+            facts: None,
+            looks: looks.iter().map(of).collect(),
+        }
+    }
+}
+
+pub fn firsts_of_each_kind(pressable: &[Pressable]) -> Vec<usize> {
+    let mut kinds = BTreeSet::new();
+    let numbered = pressable.iter().enumerate();
+    let firsts = numbered.filter(|(_, one)| kinds.insert(one.kind()));
+    firsts.map(|(number, _)| number).collect()
+}
+
+fn values_between(rest: &[String], hover: &[String]) -> Vec<Value> {
+    let names = names_of_the_styles().into_iter();
+    let differing = names.zip(rest.iter().zip(hover));
+    let differing = differing.filter(|(_, (rest, hover))| rest != hover);
+    differing
+        .map(|(style, (rest, hover))| Value {
+            style,
+            rest: rest.clone(),
+            hover: hover.clone(),
+        })
+        .collect()
+}
+
+fn points_between(rest: &Picture, under: &Picture) -> Option<Points> {
+    if rest == under {
+        return None;
+    }
+    let Size { width, height } = Size::around(rest, under);
+    let whole = Place {
+        top: 0,
+        left: 0,
+        width,
+        height,
+    };
+    let place = what_differs_in(&whole, (rest, under));
+    Some(Points {
+        look: look_of(&place, rest, under),
+        place,
+    })
+}
+
+fn read(taken: &Taken) -> Result<Picture, Failure> {
+    Picture::read(&taken.bytes).map_err(Failure::Picture)
+}
+
+pub fn page_at_rest(camera: &mut Camera, (page, look): (&Page, &Look)) -> Result<Rest, Failure> {
+    camera.point_off_the_page(page).map_err(Failure::Page)?;
+    camera.rest(page).map_err(Failure::Page)?;
+    let taken = camera.picture(page, look).map_err(Failure::Page)?;
+    Ok(Rest {
+        picture: read(&taken)?,
+        taken,
+        pressable: camera.pressable(page).map_err(Failure::Page)?,
+    })
+}
+
+fn under_the_pointer(
+    camera: &mut Camera,
+    (page, look): (&Page, &Look),
+    (rest, pressable, middle): (&Rest, usize, Middle),
+) -> Result<(Under, bool), Failure> {
+    camera
+        .point_at(page, (middle.x, middle.y))
+        .map_err(Failure::Page)?;
+    camera.rest(page).map_err(Failure::Page)?;
+    let taken = camera.picture(page, look).map_err(Failure::Page)?;
+    let styles = camera.styles_of(page, pressable).map_err(Failure::Page)?;
+    camera.point_off_the_page(page).map_err(Failure::Page)?;
+    camera.rest(page).map_err(Failure::Page)?;
+    let left = read(&camera.picture(page, look).map_err(Failure::Page)?)?;
+    let has_changed = !squares_that_differ(&rest.picture, &left).is_empty();
+    let at_rest = rest
+        .pressable
+        .get(pressable)
+        .map(|one| one.styles.as_slice());
+    let under = Under {
+        pressable,
+        values: values_between(at_rest.unwrap_or_default(), &styles),
+        points: points_between(&rest.picture, &read(&taken)?),
+        taken,
+    };
+    Ok((under, has_changed))
+}
+
+pub fn hover_each(
+    camera: &mut Camera,
+    shown: (&Page, &Look),
+    (rest, chosen): (&Rest, &[usize]),
+) -> Result<Vec<Hovered>, Failure> {
+    let mut hovered = Vec::new();
+    let mut has_changed = false;
+    for pressable in chosen.iter().copied() {
+        if has_changed {
+            hovered.push(Hovered::Not {
+                pressable,
+                reason: Reason::PageChanged,
+            });
+            continue;
+        }
+        let middle = camera
+            .middle_of(shown.0, pressable)
+            .map_err(Failure::Page)?;
+        if middle.is_covered {
+            hovered.push(Hovered::Not {
+                pressable,
+                reason: Reason::Covered,
+            });
+            continue;
+        }
+        let (under, changed) = under_the_pointer(camera, shown, (rest, pressable, middle))?;
+        has_changed = changed;
+        hovered.push(Hovered::Under(under));
+    }
+    Ok(hovered)
+}
+
+pub fn name_of_a_picture_at_rest((number, look): (usize, usize), build: Build) -> String {
+    format!("{}-{}-rest-{}.png", number + 1, look + 1, build.name())
+}
+
+pub fn name_of_a_picture_under_the_pointer(
+    (number, look): (usize, usize),
+    (pressable, build): (usize, Build),
+) -> String {
+    format!(
+        "{}-{}-hover-{}-{}.png",
+        number + 1,
+        look + 1,
+        pressable + 1,
+        build.name()
+    )
+}
+
+impl Studio {
+    pub fn hovers_alone(&mut self, job: &Job, build: Build) -> Result<HoversOfAScreen, Fault> {
+        let looks = self.looks.clone();
+        let Some(first) = looks.iter().position(|look| !look.touch) else {
+            return Ok(HoversOfAScreen {
+                number: job.number,
+                facts: None,
+                looks: looks.iter().map(|_| OfALook::WithoutAPointer).collect(),
+            });
+        };
+        let page = match self.open((job, first), build)? {
+            Ok(page) => page,
+            Err(reason) => {
+                let unfit = Unfit {
+                    build: Builds::of(build),
+                    reason,
+                };
+                return Ok(HoversOfAScreen::unfit(job, (&looks, unfit)));
+            }
+        };
+        let visit = self.visit(job, build);
+        let facts = self.camera.facts(&page, &visit);
+        let mut drawn = HoversOfAScreen {
+            number: job.number,
+            facts: Some(facts.map_err(build.page_fault())?),
+            looks: Vec::new(),
+        };
+        for (number, look) in looks.iter().enumerate() {
+            if look.touch {
+                drawn.looks.push(OfALook::WithoutAPointer);
+                continue;
+            }
+            if number != first {
+                self.camera.dress(&page, look).map_err(build.page_fault())?;
+            }
+            let of = (job.number, number);
+            drawn.looks.push(self.drawn_in((of, look), (&page, build))?);
+        }
+        self.close(page, build)?;
+        Ok(drawn)
+    }
+
+    fn drawn_in(
+        &mut self,
+        (of, look): ((usize, usize), &Look),
+        (page, build): (&Page, Build),
+    ) -> Result<OfALook, Fault> {
+        let fault = |failure: Failure| Fault {
+            build,
+            failure: failure.into(),
+        };
+        let rest = page_at_rest(&mut self.camera, (page, look)).map_err(fault)?;
+        let unfit = |reason| {
+            OfALook::Unfit(Unfit {
+                build: Builds::of(build),
+                reason,
+            })
+        };
+        if rest.taken.is_too_high {
+            return Ok(unfit(Unfitting::TooHigh));
+        }
+        if rest.picture.shows_one_color() {
+            return Ok(unfit(Unfitting::OneColor));
+        }
+        let at_rest = name_of_a_picture_at_rest(of, build);
+        self.keep(&at_rest, &rest.taken.bytes)
+            .map_err(|failure| Fault { build, failure })?;
+        let chosen = firsts_of_each_kind(&rest.pressable);
+        let hovered = hover_each(&mut self.camera, (page, look), (&rest, &chosen));
+        let mut drawn = Drawn {
+            hovers: Vec::new(),
+            not_hovered: Vec::new(),
+        };
+        for hovered in hovered.map_err(fault)? {
+            match hovered {
+                Hovered::Under(under) => {
+                    let kept = self.kept((of, build), (&rest.pressable, &at_rest, under));
+                    drawn.hovers.extend(kept?);
+                }
+                Hovered::Not { pressable, reason } => {
+                    let element = rest.pressable.get(pressable).cloned();
+                    let named = element.map(|element| NotHovered { element, reason });
+                    drawn.not_hovered.extend(named);
+                }
+            }
+        }
+        Ok(OfALook::Drawn(drawn))
+    }
+
+    fn kept(
+        &self,
+        (of, build): ((usize, usize), Build),
+        (pressable, at_rest, under): (&[Pressable], &str, Under),
+    ) -> Result<Option<Hover>, Fault> {
+        let name = name_of_a_picture_under_the_pointer(of, (under.pressable, build));
+        self.keep(&name, &under.taken.bytes)
+            .map_err(|failure| Fault { build, failure })?;
+        let element = pressable.get(under.pressable).cloned();
+        Ok(element.map(|element| Hover {
+            element,
+            values: under.values,
+            points: under.points,
+            pictures: Kept {
+                rest: at_rest.to_string(),
+                hover: name,
+            },
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Pressable, Value, firsts_of_each_kind, values_between};
+    use crate::elements::names_of_the_styles;
+    use crate::place::Place;
+
+    fn pressable(tag: &str, (width, color): (i64, &str)) -> Pressable {
+        let mut styles = vec![String::new(); names_of_the_styles().len()];
+        if let Some(first) = styles.first_mut() {
+            *first = color.to_string();
+        }
+        Pressable {
+            tag: tag.to_string(),
+            text: String::new(),
+            place: Place {
+                top: 0,
+                left: 0,
+                width,
+                height: 20,
+            },
+            styles,
+        }
+    }
+
+    #[test]
+    fn the_first_of_each_kind_is_chosen_in_the_order_of_the_page() {
+        let all = [
+            pressable("a", (100, "red")),
+            pressable("button", (100, "red")),
+            pressable("a", (100, "red")),
+            pressable("a", (120, "red")),
+            pressable("a", (100, "blue")),
+            pressable("button", (100, "red")),
+        ];
+        assert_eq!(firsts_of_each_kind(&all), [0, 1, 3, 4]);
+    }
+
+    #[test]
+    fn only_the_styles_that_differ_are_values() {
+        let rest = pressable("a", (100, "red")).styles;
+        let hover = pressable("a", (100, "blue")).styles;
+        let told = Value {
+            style: "background-color".to_string(),
+            rest: "red".to_string(),
+            hover: "blue".to_string(),
+        };
+        assert_eq!(values_between(&rest, &hover), [told]);
+        assert_eq!(values_between(&rest, &rest), Vec::<Value>::new());
+    }
+}

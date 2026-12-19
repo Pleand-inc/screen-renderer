@@ -55,6 +55,22 @@ pub struct Request {
     pub screens: Vec<Screen>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenOfOneBuild {
+    pub address: String,
+    pub scene: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RequestOfOneBuild {
+    pub app: String,
+    pub looks: Vec<Look>,
+    pub scenes: Vec<Scene>,
+    pub screens: Vec<ScreenOfOneBuild>,
+}
+
 #[derive(Debug)]
 pub enum Failure {
     NotARequest(serde_json::Error),
@@ -62,6 +78,7 @@ pub enum Failure {
     NotAnAddress(String),
     NotASide { look: String, pixels: u32 },
     NoLook,
+    NoLookWithAPointer,
     NoScreen,
     TwoLooks(String),
     TwoScenes(String),
@@ -89,6 +106,9 @@ impl fmt::Display for Failure {
                 "the look `{look}` has a side of {pixels} pixels, and one of 1 to {LARGEST_SIDE} can be used"
             ),
             Self::NoLook => formatter.write_str("`looks` holds no look"),
+            Self::NoLookWithAPointer => {
+                formatter.write_str("`looks` holds no look without a touch screen")
+            }
             Self::NoScreen => formatter.write_str("`screens` holds no screen"),
             Self::TwoLooks(name) => write!(formatter, "two looks have the name `{name}`"),
             Self::TwoScenes(name) => write!(formatter, "two scenes have the name `{name}`"),
@@ -198,8 +218,7 @@ fn check_the_screens(request: &Request) -> Result<(), Failure> {
     Ok(())
 }
 
-pub fn request_in(text: &str) -> Result<Request, Failure> {
-    let request = serde_json::from_str::<Request>(text).map_err(Failure::NotARequest)?;
+fn checked(request: Request) -> Result<Request, Failure> {
     for origin in [&request.before, &request.after] {
         if host_of(origin).is_none() {
             return Err(Failure::NotAnOrigin(origin.clone()));
@@ -207,6 +226,31 @@ pub fn request_in(text: &str) -> Result<Request, Failure> {
     }
     check_the_looks(&request.looks)?;
     check_the_screens(&request)?;
+    Ok(request)
+}
+
+pub fn request_in(text: &str) -> Result<Request, Failure> {
+    checked(serde_json::from_str::<Request>(text).map_err(Failure::NotARequest)?)
+}
+
+pub fn request_of_one_build_in(text: &str) -> Result<Request, Failure> {
+    let one = serde_json::from_str::<RequestOfOneBuild>(text).map_err(Failure::NotARequest)?;
+    let in_the_build = |screen: ScreenOfOneBuild| Screen {
+        address: screen.address,
+        scene: screen.scene,
+        before: false,
+        after: true,
+    };
+    let request = checked(Request {
+        before: one.app.clone(),
+        after: one.app,
+        looks: one.looks,
+        scenes: one.scenes,
+        screens: one.screens.into_iter().map(in_the_build).collect(),
+    })?;
+    if request.looks.iter().all(|look| look.touch) {
+        return Err(Failure::NoLookWithAPointer);
+    }
     Ok(request)
 }
 

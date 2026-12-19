@@ -163,3 +163,11 @@ pub struct Capture {
 pub struct Shot {
     pub data: String,
 }
+
+#[derive(Serialize)]
+pub struct MouseMoved {
+    #[serde(rename = "type")]
+    pub event: String,
+    pub x: f64,
+    pub y: f64,
+}

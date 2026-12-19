@@ -278,5 +278,103 @@
     "kind": "test",
     "path": "tests/screens/pictures.rs",
     "name": "ten_pages_without_a_picture_are_borne_and_eleven_end_the_run"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Three links of one kind and a button",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "the_first_of_three_links_of_one_kind_and_the_button_are_hovered"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Each element that can be pressed",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "each_element_that_can_be_pressed_is_hovered_and_no_other"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "A disabled button and an empty link",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_disabled_button_and_an_empty_link_are_not_hovered"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "What makes another kind",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_tag_a_style_a_width_and_a_height_each_make_another_kind"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Two links that differ under the pointer alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "two_links_that_differ_under_the_pointer_alone_are_one_kind"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "A kind is of one screen in one look",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_kind_is_hovered_on_each_screen_in_each_look"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Where the pointer stands",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "the_pointer_stands_at_the_middle_of_the_element"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "A color that changes over 300 ms",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_color_that_changes_over_300_ms_is_taken_at_its_end"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "A picture that the pointer loads",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_picture_that_the_pointer_loads_is_waited_for"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "An animation without end under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "an_animation_without_end_under_the_pointer_is_taken_the_same_at_each_run"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "A menu that stays",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_menu_that_stays_leaves_the_later_kinds_not_hovered"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "A layer that goes with the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_layer_that_goes_with_the_pointer_stands_in_its_own_hover_alone"
+  },
+  {
+    "requirement": "An element whose middle is covered is not hovered",
+    "scenario": "A link under a layer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_link_whose_middle_is_covered_is_not_hovered"
+  },
+  {
+    "requirement": "An element whose middle is covered is not hovered",
+    "scenario": "A link whose middle shows its own text",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_link_whose_middle_shows_its_own_text_is_hovered"
   }
 ]

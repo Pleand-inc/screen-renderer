@@ -299,5 +299,40 @@
     "kind": "test",
     "path": "tests/screens/materials.rs",
     "name": "a_screen_that_ends_at_another_address_is_compared_and_told_with_it"
+  },
+  {
+    "requirement": "The materials hold the hovers that are compared with nothing",
+    "scenario": "A link that changes its color",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "a_hover_holds_its_screen_its_element_its_files_and_the_values_that_differ"
+  },
+  {
+    "requirement": "The materials hold the hovers that are compared with nothing",
+    "scenario": "A button that does not answer",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "a_button_that_does_not_answer_changes_no_point"
+  },
+  {
+    "requirement": "The materials hold the hovers that are compared with nothing",
+    "scenario": "A layer that a style sheet draws",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "a_layer_that_a_style_sheet_draws_changes_points_and_no_value"
+  },
+  {
+    "requirement": "The materials hold the hovers that are compared with nothing",
+    "scenario": "One kind on two screens",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "hovers_with_one_kind_and_the_same_answer_are_one"
+  },
+  {
+    "requirement": "The materials name the elements that were not hovered",
+    "scenario": "An element that was not hovered",
+    "kind": "test",
+    "path": "tests/screens/hovers/materials.rs",
+    "name": "an_element_that_was_not_hovered_is_named_with_its_screen_its_look_and_the_reason"
   }
 ]

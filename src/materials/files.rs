@@ -4,13 +4,17 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+
 use crate::elements::Sides;
-use crate::materials::facts::{Change, Counted, Cuts, Files, Materials};
+use crate::materials::facts::{
+    Change, Counted, Cuts, CutsOfAHover, Files, Hover, Materials, MaterialsOfOneBuild, States,
+};
 use crate::points::{self, Picture, Size, cut_around};
 
 const NAME_OF_THE_FILE: &str = "materials.json";
 
-const CUTS: &str = "cuts";
+pub const CUTS: &str = "cuts";
 
 pub const PICTURES: &str = "pictures";
 
@@ -65,7 +69,7 @@ impl Folder {
 
     pub fn filled(&self, materials: Materials) -> Result<Materials, Failure> {
         let mut materials = materials;
-        self.remove_what_is_not_named(&materials)?;
+        self.remove_all_but(&names_of_the_pictures(&materials))?;
         for change in &mut materials.changes {
             self.cut(change)?;
         }
@@ -73,13 +77,60 @@ impl Folder {
             let smaller = self.picture(&name)?.written().map_err(Failure::Picture)?;
             self.keep(&name, &smaller)?;
         }
-        materials.files = Files {
+        materials.files = self.files()?;
+        self.keep_the_materials(&materials)?;
+        Ok(materials)
+    }
+
+    pub fn filled_with_the_hovers(
+        &self,
+        materials: MaterialsOfOneBuild,
+    ) -> Result<MaterialsOfOneBuild, Failure> {
+        let mut materials = materials;
+        for hover in &mut materials.hovers {
+            self.place(hover)?;
+        }
+        self.remove_all_but(&names_of_the_hovers(&materials.hovers))?;
+        materials.files = self.files()?;
+        self.keep_the_materials(&materials)?;
+        Ok(materials)
+    }
+
+    fn files(&self) -> Result<Files, Failure> {
+        Ok(Files {
             cuts: counted(&self.root.join(CUTS))?,
             pictures: counted(&self.root.join(PICTURES))?,
-        };
-        let text = serde_json::to_vec_pretty(&materials).map_err(Failure::NotWritten)?;
-        self.keep(NAME_OF_THE_FILE, &text)?;
-        Ok(materials)
+        })
+    }
+
+    fn keep_the_materials(&self, materials: &impl Serialize) -> Result<(), Failure> {
+        let text = serde_json::to_vec_pretty(materials).map_err(Failure::NotWritten)?;
+        self.keep(NAME_OF_THE_FILE, &text)
+    }
+
+    pub fn place(&self, hover: &mut Hover) -> Result<(), Failure> {
+        let (rest, under) = (
+            self.picture(&hover.drawn.rest)?,
+            self.picture(&hover.drawn.hover)?,
+        );
+        let cut = cut_around(&hover.part, Size::around(&rest, &under));
+        let CutsOfAHover {
+            rest: cut_at_rest,
+            hover: cut_under,
+            place,
+            holds_the_part,
+        } = &mut hover.cuts;
+        for (picture, (whole, cut_out)) in [
+            (rest, (&hover.pictures.rest, cut_at_rest)),
+            (under, (&hover.pictures.hover, cut_under)),
+        ] {
+            self.keep(whole, &picture.written().map_err(Failure::Picture)?)?;
+            let bytes = picture.cut_out(&cut.place).map_err(Failure::Picture)?;
+            self.keep(cut_out, &bytes)?;
+        }
+        *place = cut.place;
+        *holds_the_part = cut.holds_the_part;
+        Ok(())
     }
 
     fn cut(&self, change: &mut Change) -> Result<(), Failure> {
@@ -101,8 +152,7 @@ impl Folder {
         Ok(())
     }
 
-    fn remove_what_is_not_named(&self, materials: &Materials) -> Result<(), Failure> {
-        let named = names_of_the_pictures(materials);
+    fn remove_all_but(&self, named: &BTreeSet<String>) -> Result<(), Failure> {
         let named = named.iter().map(|name| self.root.join(name));
         let named = named.collect::<BTreeSet<_>>();
         for path in files_in(&self.pictures())? {
@@ -143,4 +193,10 @@ fn names_of_the_pictures(materials: &Materials) -> BTreeSet<String> {
         pictures.map(|one| one.picture.clone())
     });
     of_changes.chain(of_those_alone).collect()
+}
+
+fn names_of_the_hovers(hovers: &[Hover]) -> BTreeSet<String> {
+    let pictures = hovers.iter().map(|hover| &hover.pictures);
+    let names = pictures.flat_map(|States { rest, hover }| [rest.clone(), hover.clone()]);
+    names.collect()
 }

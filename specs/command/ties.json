@@ -138,5 +138,54 @@
     "kind": "test",
     "path": "tests/screens/command.rs",
     "name": "of_two_runs_with_one_folder_the_first_to_end_fills_it"
+  },
+  {
+    "requirement": "The call hovers draws the hovers of one build",
+    "scenario": "One build with a link",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "one_build_is_drawn_at_rest_and_under_the_pointer_in_each_look_with_a_pointer"
+  },
+  {
+    "requirement": "The call hovers draws the hovers of one build",
+    "scenario": "A screen that answers with 500",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_screen_that_cannot_be_drawn_is_named_and_the_others_are_drawn"
+  },
+  {
+    "requirement": "The call hovers draws the hovers of one build",
+    "scenario": "A folder that exists",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_folder_that_holds_something_is_refused_and_left_as_it_is"
+  },
+  {
+    "requirement": "The call hovers draws the hovers of one build",
+    "scenario": "How a run of hovers ends",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_run_of_hovers_prints_its_counts_or_fails_and_leaves_no_process"
+  },
+  {
+    "requirement": "A request of hovers that cannot be used is refused",
+    "scenario": "Each part of a request of compare",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_request_of_hovers_with_a_part_of_one_of_compare_is_refused"
+  },
+  {
+    "requirement": "A request of hovers that cannot be used is refused",
+    "scenario": "Looks with a touch screen alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_request_of_hovers_whose_looks_all_have_a_touch_screen_is_refused"
+  },
+  {
+    "requirement": "A request of hovers that cannot be used is refused",
+    "scenario": "Each fault that compare refuses",
+    "kind": "test",
+    "path": "tests/screens/hovers/command.rs",
+    "name": "a_request_of_hovers_is_refused_for_each_fault_that_compare_refuses"
   }
 ]

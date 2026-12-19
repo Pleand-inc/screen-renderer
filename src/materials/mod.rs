@@ -1,5 +1,6 @@
 pub mod facts;
 pub mod files;
+pub mod hovers;
 mod time;
 
 use std::collections::{BTreeMap, BTreeSet};

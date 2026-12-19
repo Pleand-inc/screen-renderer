@@ -1,7 +1,27 @@
 (globalThis.reader ??= (() => {
   const fieldsWithAText =
     "textarea, input:not([type=checkbox], [type=radio], [type=hidden], [type=range], [type=color], [type=file], [type=image])";
+  const canBePressed = [
+    "a[href]",
+    "button",
+    "input",
+    "select",
+    "textarea",
+    "summary",
+    "label",
+    ...[
+      "button",
+      "link",
+      "tab",
+      "menuitem",
+      "option",
+      "checkbox",
+      "radio",
+      "switch",
+    ].map((role) => `[role=${role}]`),
+  ].join(", ");
   const read = [];
+  const pressed = [];
 
   const inOneLine = (text) => (text ?? "").replaceAll(/\s+/g, " ").trim();
 
@@ -290,11 +310,53 @@
     return linesOf([...range.getClientRects()]).map(placeOfTheLine);
   }
 
+  function isOneThatCanBePressed(element) {
+    const { width, height } = element.getBoundingClientRect();
+    if (width === 0 || height === 0 || element.matches(":disabled"))
+      return false;
+    const above = element.parentElement;
+    const hasTheHand = (one) => getComputedStyle(one).cursor === "pointer";
+    return (
+      element.matches(canBePressed) ||
+      (element.hasAttribute("tabindex") && element.tabIndex >= 0) ||
+      (hasTheHand(element) && (above === null || !hasTheHand(above)))
+    );
+  }
+
+  function pressable(names) {
+    pressed.length = 0;
+    pressed.push(
+      ...[...document.body.querySelectorAll("*")].filter(isOneThatCanBePressed),
+    );
+    return pressed.map((element, index) => ({
+      tag: element.localName,
+      text: nameOf(element) || ownTextOf(element).slice(0, 40),
+      place: rounded(element.getBoundingClientRect()),
+      styles: stylesOf(index, names),
+    }));
+  }
+
+  function stylesOf(index, names) {
+    const styles = getComputedStyle(pressed[index]);
+    return names.map((name) => valueOf(styles, name));
+  }
+
+  function middleOf(index) {
+    const element = pressed[index];
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const [x, y] = [left + width / 2, top + height / 2];
+    const shown = document.elementFromPoint(x, y);
+    return { x, y, is_covered: !element.contains(shown) };
+  }
+
   return {
     rest,
     still,
     facts,
     elements,
     places: (asked) => asked.map(placesOfWords),
+    pressable,
+    stylesOf,
+    middleOf,
   };
 })())

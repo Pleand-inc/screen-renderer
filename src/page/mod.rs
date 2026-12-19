@@ -12,15 +12,18 @@ use crate::elements::{Element, names_of_the_styles};
 use crate::engine::base64::bytes_in;
 use crate::engine::pipe::{self, Asking, Engine, Inbox, Line, Nothing, Start};
 use crate::engine::traffic::Traffic;
+use crate::hover::{Middle, Pressable};
 use crate::place::Place;
 use crate::request::{Cookie, Look, Scheme};
 use questions::{
     Attach, Capture, Clip, Context, Evaluate, Evaluated, Feature, KeptCookie, KeptCookies, Media,
-    Metrics, Navigate, Navigated, NewContext, NewScript, NewTarget, NewWorld, NoParams, Session,
-    Shot, Target, Touch, World,
+    Metrics, MouseMoved, Navigate, Navigated, NewContext, NewScript, NewTarget, NewWorld, NoParams,
+    Session, Shot, Target, Touch, World,
 };
 
 const READER: &str = include_str!("reader.js");
+
+const OFF_THE_PAGE: (f64, f64) = (-1.0, -1.0);
 
 const SAME_FOR_BOTH_BUILDS: &str = include_str!("same_for_both_builds.js");
 
@@ -380,6 +383,35 @@ impl Camera {
         let words = serde_json::to_string(words);
         let words = words.map_err(|cause| Failure::Script(cause.to_string()))?;
         self.evaluated(page, &format!("places({words})"))
+    }
+
+    pub fn pressable(&mut self, page: &Page) -> Result<Vec<Pressable>, Failure> {
+        let names = serde_json::to_string(&names_of_the_styles());
+        let names = names.map_err(|cause| Failure::Script(cause.to_string()))?;
+        self.evaluated(page, &format!("pressable({names})"))
+    }
+
+    pub fn middle_of(&mut self, page: &Page, pressable: usize) -> Result<Middle, Failure> {
+        self.evaluated(page, &format!("middleOf({pressable})"))
+    }
+
+    pub fn styles_of(&mut self, page: &Page, pressable: usize) -> Result<Vec<String>, Failure> {
+        let names = serde_json::to_string(&names_of_the_styles());
+        let names = names.map_err(|cause| Failure::Script(cause.to_string()))?;
+        self.evaluated(page, &format!("stylesOf({pressable}, {names})"))
+    }
+
+    pub fn point_at(&mut self, page: &Page, (x, y): (f64, f64)) -> Result<(), Failure> {
+        let moved = MouseMoved {
+            event: "mouseMoved".to_string(),
+            x,
+            y,
+        };
+        self.tell(page, ("Input.dispatchMouseEvent", moved))
+    }
+
+    pub fn point_off_the_page(&mut self, page: &Page) -> Result<(), Failure> {
+        self.point_at(page, OFF_THE_PAGE)
     }
 
     pub fn close(&mut self, page: Page) -> Result<(), Failure> {
