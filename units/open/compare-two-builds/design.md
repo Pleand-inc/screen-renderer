@@ -56,7 +56,7 @@ Non-Goals:
 
 - Reason: the pipe answers in the order of the engine, and one thread that owns its engine asks and waits, without a value that threads share. An engine that hangs stops its own lane alone.
 - Rejected: one engine with several pages. It needs a part that sorts the answers to the pages.
-- Cost: the memory of more engines. It was not measured, because the computer was busy. It is measured before the merge, and when four engines take more than 4 GB on the app of 659 screens, the number of lanes is lowered.
+- Cost: the memory of more engines. On the app of 659 screens in three looks, four engines took at most 1.6 GB where nothing changed and 3.4 GB where each screen changed, so the number of lanes stays at four. The comparison of one engine with four pages was not measured.
 
 ### The engine gets its pipe through the shell of the system
 
@@ -79,7 +79,7 @@ Non-Goals:
 ### A page rests when no request of it is open either
 
 - Reason: a screen that draws its data with a request stands still while it waits, and both first pictures would show the place that is still empty. A change in the data would be missed in silence.
-- Cost: a page that holds a request open takes 5 seconds at its first picture. The trial waited for no request, so the time of a run with this rule is not known. The measure before the merge shows it.
+- Cost: a page that holds a request open takes 5 seconds at its first picture. The run of the whole app, below, waits so.
 - Rejected: to wait longer at each page. 300 ms more at each of the 1,977 pictures of one build, four at once, are two and a half minutes.
 
 ### A build is loaded a third time only where its own two pictures differ
@@ -153,6 +153,17 @@ Non-Goals:
 
 - Reason: JSON, PNG, zip, the decompression of it and SHA-256 are formats whose reading is not the subject of the tool. The download is left to `curl`, since the crates for HTTPS bring C code to build.
 
+## Measured
+
+On 2026-12-19, with two servers of one build of an app of 659 screens in three looks, on a Mac with 10 cores whose load average stood at 15 to 25 from other work:
+
+| Run | Time | Memory at most | Told |
+| --- | --- | --- | --- |
+| Nothing changed | 285 s | 1.6 GB | 659 compared, 0 changes |
+| A style sheet that widens the letters of each screen | 1,185 s | 3.4 GB | 659 compared, 1,095 changes, 210 differences, 2,190 cuts and 662 pictures of 123 MB |
+
+None of the screens was named as not compared, and none differed at each load. The times were not measured on a quiet computer.
+
 ## How it is tested
 
 - The rules of `points.rs`, `elements.rs`, `words.rs`, `request.rs` and `materials.rs` with values, without an engine.
@@ -161,6 +172,7 @@ Non-Goals:
 - The windows, the programs of the Dock and the questions of macOS with a script that lists them, in a test that runs on macOS alone. The script is also given a program that stands in the Dock, so that a list that finds nothing fails.
 - `cargo mutants` on the files of rules: a change that no test notices gets a test, or its reason stands here.
 - The waits of 60 seconds with a wait that the test sets.
+- `cargo mutants` on `points.rs`, `elements.rs`, `words.rs`, `resting.rs`, `request.rs` and `place.rs`, with the unit tests, on 2026-12-19: 360 mutants, and after the tests that the first run asked for, one that no test notices. It replaces `column + 1` with `column * 1` in `runs_that_changed` of `words.rs`, and gives the same runs: where the two words differ, the count of common words from a place is the larger of the two counts that the line compares, so comparing with it chooses as the line does. A run that times out counts as noticed. The other files are tested through the engine, whose tests take a minute, and were not run with mutants.
 
 ## Scenario review
 

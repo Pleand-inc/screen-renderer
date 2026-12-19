@@ -70,7 +70,7 @@ pub fn runs_that_changed(before: &[&str], after: &[&str]) -> Vec<Run> {
     let (mut row, mut column) = (0, 0);
     let mut start = (0, 0);
     while row < before.len() || column < after.len() {
-        if row < before.len() && before.get(row) == after.get(column) {
+        if before.get(row).is_some() && before.get(row) == after.get(column) {
             runs.push(Run {
                 before: start.0..row,
                 after: start.1..column,
@@ -81,10 +81,8 @@ pub fn runs_that_changed(before: &[&str], after: &[&str]) -> Vec<Run> {
             && common.after(row + 1, column) >= common.after(row, column + 1)
         {
             row += 1;
-        } else if column < after.len() {
-            column += 1;
         } else {
-            row += 1;
+            column += 1;
         }
     }
     runs.push(Run {
@@ -185,6 +183,8 @@ mod tests {
             ("", "a", vec![(0..0, 0..1)]),
             ("a", "", vec![(0..1, 0..0)]),
             ("a", "a", vec![]),
+            ("a", "x a", vec![(0..0, 0..1)]),
+            ("a b c", "a", vec![(1..3, 1..1)]),
         ] {
             let found = runs_that_changed(&words_of(before), &words_of(after));
             let found = found.into_iter().map(|run| (run.before, run.after));

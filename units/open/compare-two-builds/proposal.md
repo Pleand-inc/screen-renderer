@@ -34,7 +34,7 @@ request.json                          changes/
 
 It knows nothing of one app: the screens, the widths and the cookies come with the request.
 
-Measured on 2026-12-19 with a trial in TypeScript that is not the code of this unit, on one build of an app of 659 screens in three widths: 1,977 pictures with the values of the elements in 146 seconds, none failed, with at most 2.7 GB of memory. A comparison takes the pictures of two builds, and loads what changed again, so it takes longer. The whole command is measured before the merge, with the same app and a change of each screen.
+Measured on 2026-12-19 with a trial in TypeScript that is not the code of this unit, on one build of an app of 659 screens in three widths: 1,977 pictures with the values of the elements in 146 seconds, none failed, with at most 2.7 GB of memory. A comparison takes the pictures of two builds, and loads what changed again, so it takes longer. The command itself, measured on 2026-12-19 on the same app on a busy Mac: 285 seconds and at most 1.6 GB where nothing changed, 1,185 seconds and at most 3.4 GB where each screen changed.
 
 What this does not do:
 

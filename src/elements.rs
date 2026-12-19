@@ -789,6 +789,19 @@ mod tests {
         };
         let found = differences_between(&of("0px", 110), &of("60px", 170));
         assert!(!found[0].counts_for(&at((110, 100), (24, 24))));
+        let of = |padding: &str, top| {
+            let mut picture = line("", top);
+            picture.tag = "img".to_string();
+            [section(padding), picture]
+        };
+        let found = differences_between(&of("0px", 110), &of("60px", 170));
+        assert!(found[0].counts_for(&at((110, 100), (24, 24))));
+    }
+
+    #[test]
+    fn the_styles_that_are_read_are_named_for_the_page() {
+        let names = super::names_of_the_styles();
+        assert!(names.len() > 10 && names.iter().any(|name| name == "row-gap"));
     }
 
     #[test]

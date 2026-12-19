@@ -327,6 +327,7 @@ mod tests {
             ("http://a::1", None),
             ("ftp://a", None),
             ("http://a:70000", None),
+            ("http://[::1", None),
         ] {
             assert_eq!(host_of(origin), host, "{origin}");
         }

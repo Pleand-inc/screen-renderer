@@ -344,7 +344,10 @@ pub fn cut_around(part: &Place, size: Size) -> Cut {
 
 #[cfg(test)]
 mod tests {
-    use super::{Picture, Place, Point, Size, cut_around, look_of, parts_of, squares_that_differ};
+    use super::{
+        Failure, Picture, Place, Point, Size, cut_around, look_of, parts_of, squares_that_differ,
+        what_differs_in,
+    };
 
     const WHITE: Point = [255; 3];
 
@@ -381,6 +384,24 @@ mod tests {
     }
 
     #[test]
+    fn the_points_that_differ_in_a_part_are_found_in_their_exact_box() {
+        let before = white(96, 96);
+        let after = painted(&before, at((30, 26), (3, 2)), [0; 3]);
+        let after = painted(&after, at((40, 50), (1, 1)), [0; 3]);
+        let part = at((24, 24), (48, 48));
+        assert_eq!(
+            what_differs_in(&part, (&before, &after)),
+            at((30, 26), (25, 11))
+        );
+        assert_eq!(what_differs_in(&part, (&before, &before)), part);
+    }
+
+    #[test]
+    fn a_failure_of_a_picture_is_told_in_words() {
+        assert_eq!(Failure::TooLarge.to_string(), "a picture is too large");
+    }
+
+    #[test]
     fn a_thin_line_changes_by_more_than_8_steps_of_one_color() {
         let before = white(240, 240);
         let line = at((100, 0), (240, 1));
@@ -407,7 +428,7 @@ mod tests {
 
     #[test]
     fn faint_points_of_a_square_that_the_edge_cuts_are_no_change() {
-        for size in [(34, 24), (24, 34)] {
+        for size in [(34, 24), (24, 34), (44, 24), (24, 44)] {
             let before = white(size.0, size.1);
             let whole = before.size();
             let faint = painted(&before, at((0, 0), (whole.width, whole.height)), [254; 3]);
