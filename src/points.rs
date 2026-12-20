@@ -226,8 +226,7 @@ pub fn squares_that_differ(one: &Picture, other: &Picture) -> Squares {
         for line in
             (top..size.height.min(top + in_a_square)).filter_map(|line| usize::try_from(line).ok())
         {
-            let of = |picture: &Picture| picture.rows.get(line).cloned().unwrap_or_default();
-            add_the_row(&mut tallies, &of(one), &of(other));
+            add_the_row(&mut tallies, one.row(line), other.row(line));
         }
         for (column, tally) in (0..).zip(tallies) {
             let is_whole =
@@ -285,28 +284,28 @@ pub fn parts_of(squares: &Squares, size: Size) -> Vec<Place> {
 }
 
 pub fn what_differs_in(place: &Place, (before, after): (&Picture, &Picture)) -> Place {
-    let points = before.points_in(place);
-    let points = points.into_iter().zip(after.points_in(place));
-    let columns = (place.left..place.right()).cycle();
-    let rows =
-        (place.top..place.foot()).flat_map(|row| (place.left..place.right()).map(move |_| row));
-    let differing = rows.zip(columns).zip(points);
-    let differing = differing
-        .filter(|(_, (before, after))| before != after)
-        .map(|(at, _)| at)
-        .collect::<Vec<_>>();
-    let span = |all: Vec<i64>| all.iter().min().copied().zip(all.iter().max().copied());
-    let down = span(differing.iter().map(|(row, _)| *row).collect());
-    let across = span(differing.iter().map(|(_, column)| *column).collect());
-    match (down, across) {
-        (Some((top, last_row)), Some((left, last_column))) => Place {
-            top,
-            left,
-            width: last_column + 1 - left,
-            height: last_row + 1 - top,
-        },
-        (_, _) => *place,
+    let across = (place.left, place.right());
+    let mut differing = None::<Place>;
+    for row in place.top..place.foot() {
+        let spans = (before.span(row, across), after.span(row, across));
+        if let (Some(one), Some(other)) = spans
+            && one == other
+        {
+            continue;
+        }
+        for column in place.left..place.right() {
+            if before.point_at((row, column)) != after.point_at((row, column)) {
+                let point = Place {
+                    top: row,
+                    left: column,
+                    width: 1,
+                    height: 1,
+                };
+                differing = Some(differing.map_or(point, |found| found.joined(&point)));
+            }
+        }
     }
+    differing.unwrap_or(*place)
 }
 
 pub struct Answered {
@@ -346,6 +345,15 @@ impl Picture {
     fn point_at(&self, (top, left): (i64, i64)) -> Option<Point> {
         let (row, column) = (usize::try_from(top).ok()?, usize::try_from(left).ok()?);
         self.rows.get(row)?.get(column).copied()
+    }
+
+    fn row(&self, line: usize) -> &[Point] {
+        self.rows.get(line).map_or(&[], Vec::as_slice)
+    }
+
+    fn span(&self, row: i64, (left, right): (i64, i64)) -> Option<&[Point]> {
+        let row = self.rows.get(usize::try_from(row).ok()?)?;
+        row.get(usize::try_from(left).ok()?..usize::try_from(right).ok()?)
     }
 }
 

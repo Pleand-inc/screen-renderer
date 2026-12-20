@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
@@ -91,6 +92,7 @@ pub enum Failure {
     Page(page::Failure),
     Picture(points::Failure),
     NotKept(PathBuf, io::Error),
+    Stopped(Box<dyn Any + Send>),
 }
 
 impl fmt::Display for Failure {
@@ -100,6 +102,9 @@ impl fmt::Display for Failure {
             Self::Picture(cause) => cause.fmt(formatter),
             Self::NotKept(path, cause) => {
                 write!(formatter, "`{}` cannot be written: {cause}", path.display())
+            }
+            Self::Stopped(cause) => {
+                write!(formatter, "the reading of a picture stopped: {cause:?}")
             }
         }
     }

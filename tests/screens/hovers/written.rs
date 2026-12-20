@@ -162,7 +162,7 @@ const RESTS: [&str; 4] = [
 
 fn kind_of(number: u32, hover: Option<&str>) -> String {
     let rest = RESTS[usize::try_from(number).unwrap() % RESTS.len()];
-    let answer = if number % 5 == 0 {
+    let answer = if number.is_multiple_of(5) {
         rest.to_string()
     } else {
         format!("rgb({}, 0, {})", 255 - number * 6, number * 6)

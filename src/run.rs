@@ -132,6 +132,7 @@ pub fn check_the_apps(request: &Request) -> Result<(), Failure> {
 fn ends_the_run(failure: &screen::Failure) -> bool {
     match failure {
         screen::Failure::NotKept(_, _)
+        | screen::Failure::Stopped(_)
         | screen::Failure::Page(
             page::Failure::AppGone(_)
             | page::Failure::Engine(

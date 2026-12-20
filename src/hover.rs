@@ -1,6 +1,8 @@
 pub mod compared;
 
+use std::any::Any;
 use std::collections::BTreeSet;
+use std::thread::{self, ScopedJoinHandle};
 
 use serde::{Deserialize, Serialize};
 
@@ -79,21 +81,23 @@ pub struct Rest {
     pub pressable: Vec<Pressable>,
 }
 
+pub struct Unread {
+    pub pressable: usize,
+    pub taken: Taken,
+    pub values: Vec<Value>,
+}
+
 pub struct Under {
     pub pressable: usize,
     pub taken: Taken,
-    pub picture: Picture,
+    pub other_than_at_rest: Option<Picture>,
     pub values: Vec<Value>,
     pub points: Option<Points>,
 }
 
-pub enum Hovered {
-    Under(Under),
-    Not { pressable: usize, reason: Reason },
-}
-
 pub struct Hovering {
-    pub hovered: Vec<Hovered>,
+    pub unders: Vec<Under>,
+    pub not_hovered: Vec<(usize, Reason)>,
     pub left_changed: bool,
 }
 
@@ -107,6 +111,7 @@ pub struct Held {
 pub enum Failure {
     Page(page::Failure),
     Picture(points::Failure),
+    Stopped(Box<dyn Any + Send>),
 }
 
 impl From<Failure> for screen::Failure {
@@ -114,6 +119,7 @@ impl From<Failure> for screen::Failure {
         match failure {
             Failure::Page(cause) => Self::Page(cause),
             Failure::Picture(cause) => Self::Picture(cause),
+            Failure::Stopped(cause) => Self::Stopped(cause),
         }
     }
 }
@@ -266,11 +272,18 @@ pub fn page_at_rest(camera: &mut Camera, (page, look): (&Page, &Look)) -> Result
     })
 }
 
+fn has_changed(rest: &Rest, left: &Taken) -> Result<bool, Failure> {
+    if left.bytes == rest.taken.bytes {
+        return Ok(false);
+    }
+    Ok(!squares_that_differ(&rest.picture, &read(left)?).is_empty())
+}
+
 pub fn under_the_pointer(
     camera: &mut Camera,
     (page, look): (&Page, &Look),
     (rest, pressable, middle): (&Rest, usize, Middle),
-) -> Result<(Under, bool), Failure> {
+) -> Result<(Unread, bool), Failure> {
     camera
         .point_at(page, (middle.x, middle.y))
         .map_err(Failure::Page)?;
@@ -279,28 +292,52 @@ pub fn under_the_pointer(
     let styles = camera.styles_of(page, pressable).map_err(Failure::Page)?;
     camera.point_off_the_page(page).map_err(Failure::Page)?;
     camera.rest(page).map_err(Failure::Page)?;
-    let left = read(&camera.picture(page, look).map_err(Failure::Page)?)?;
-    let has_changed = !squares_that_differ(&rest.picture, &left).is_empty();
+    let left = camera.picture(page, look).map_err(Failure::Page)?;
     let at_rest = rest
         .pressable
         .get(pressable)
         .map(|one| one.styles.as_slice());
-    let picture = read(&taken)?;
-    let under = Under {
+    let unread = Unread {
         pressable,
         values: values_between(at_rest.unwrap_or_default(), &styles),
-        points: points_between(&rest.picture, &picture),
-        picture,
         taken,
     };
-    Ok((under, has_changed))
+    Ok((unread, has_changed(rest, &left)?))
+}
+
+impl Unread {
+    pub fn read_against(self, rest: &Rest) -> Result<Under, Failure> {
+        let Self {
+            pressable,
+            taken,
+            values,
+        } = self;
+        let (other_than_at_rest, points) = if taken.bytes == rest.taken.bytes {
+            (None, None)
+        } else {
+            let picture = read(&taken)?;
+            let points = points_between(&rest.picture, &picture);
+            (Some(picture), points)
+        };
+        Ok(Under {
+            pressable,
+            taken,
+            other_than_at_rest,
+            values,
+            points,
+        })
+    }
+}
+
+pub fn joined(reading: ScopedJoinHandle<'_, Result<Under, Failure>>) -> Result<Under, Failure> {
+    reading.join().map_err(Failure::Stopped)?
 }
 
 pub fn hover_one(
     camera: &mut Camera,
     shown: (&Page, &Look),
     (rest, pressable): (&Rest, usize),
-) -> Result<Result<(Under, bool), Reason>, Failure> {
+) -> Result<Result<(Unread, bool), Reason>, Failure> {
     let middle = camera
         .middle_of(shown.0, pressable)
         .map_err(Failure::Page)?;
@@ -315,27 +352,30 @@ pub fn hover_each(
     shown: (&Page, &Look),
     (rest, chosen): (&Rest, &[usize]),
 ) -> Result<Hovering, Failure> {
-    let mut hovering = Hovering {
-        hovered: Vec::new(),
-        left_changed: false,
-    };
-    for pressable in chosen.iter().copied() {
-        if hovering.left_changed {
-            hovering.hovered.push(Hovered::Not {
-                pressable,
-                reason: Reason::PageChanged,
-            });
-            continue;
-        }
-        match hover_one(camera, shown, (rest, pressable))? {
-            Ok((under, changed)) => {
-                hovering.left_changed = changed;
-                hovering.hovered.push(Hovered::Under(under));
+    thread::scope(|scope| {
+        let mut readings = Vec::new();
+        let mut not_hovered = Vec::new();
+        let mut left_changed = false;
+        for pressable in chosen.iter().copied() {
+            if left_changed {
+                not_hovered.push((pressable, Reason::PageChanged));
+                continue;
             }
-            Err(reason) => hovering.hovered.push(Hovered::Not { pressable, reason }),
+            match hover_one(camera, shown, (rest, pressable))? {
+                Ok((unread, changed)) => {
+                    left_changed = changed;
+                    readings.push(scope.spawn(move || unread.read_against(rest)));
+                }
+                Err(reason) => not_hovered.push((pressable, reason)),
+            }
         }
-    }
-    Ok(hovering)
+        let unders = readings.into_iter().map(joined);
+        Ok(Hovering {
+            unders: unders.collect::<Result<_, _>>()?,
+            not_hovered,
+            left_changed,
+        })
+    })
 }
 
 pub fn name_of_a_picture_at_rest((number, look): (usize, usize), build: Build) -> String {
@@ -479,22 +519,18 @@ impl Studio {
             hovers: Vec::new(),
             not_hovered: Vec::new(),
         };
-        for hovered in hovering.hovered {
-            match hovered {
-                Hovered::Under(under) => {
-                    let kept = self.kept((of, build), (&rest.pressable, &at_rest, under));
-                    drawn.hovers.extend(kept?);
-                }
-                Hovered::Not { pressable, reason } => {
-                    let element = rest.pressable.get(pressable).cloned();
-                    let named = element.map(|element| NotHovered {
-                        element,
-                        reason,
-                        build: None,
-                    });
-                    drawn.not_hovered.extend(named);
-                }
-            }
+        for under in hovering.unders {
+            let kept = self.kept((of, build), (&rest.pressable, &at_rest, under));
+            drawn.hovers.extend(kept?);
+        }
+        for (pressable, reason) in hovering.not_hovered {
+            let element = rest.pressable.get(pressable).cloned();
+            let named = element.map(|element| NotHovered {
+                element,
+                reason,
+                build: None,
+            });
+            drawn.not_hovered.extend(named);
         }
         Ok((OfALook::Drawn(drawn), hovering.left_changed))
     }

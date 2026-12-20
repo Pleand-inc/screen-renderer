@@ -418,5 +418,47 @@
     "kind": "test",
     "path": "tests/screens/hovers/materials.rs",
     "name": "an_element_covered_in_one_build_is_named_with_that_build"
+  },
+  {
+    "requirement": "The same builds give a hover the same number and the same files",
+    "scenario": "Hovers on three screens",
+    "kind": "test",
+    "path": "tests/screens/hovers/written.rs",
+    "name": "the_hovers_of_three_screens_are_numbered_by_screen_then_by_page_and_their_files_hold_the_numbers"
+  },
+  {
+    "requirement": "The same builds give a hover the same number and the same files",
+    "scenario": "Hovers in two looks",
+    "kind": "test",
+    "path": "tests/screens/hovers/written.rs",
+    "name": "the_hovers_of_one_screen_are_numbered_by_look_before_the_next_screen"
+  },
+  {
+    "requirement": "The same builds give a hover the same number and the same files",
+    "scenario": "Two runs of a request with many hovers",
+    "kind": "test",
+    "path": "tests/screens/hovers/written.rs",
+    "name": "two_runs_of_hovers_on_twelve_screens_write_the_same_files"
+  },
+  {
+    "requirement": "The same builds give a hover the same number and the same files",
+    "scenario": "Two runs of a comparison under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/written.rs",
+    "name": "two_runs_of_a_comparison_under_the_pointer_write_the_same_files"
+  },
+  {
+    "requirement": "The same builds give a hover the same number and the same files",
+    "scenario": "The pictures written on one thread and on eight",
+    "kind": "test",
+    "path": "src/materials/files.rs",
+    "name": "the_files_written_on_one_thread_and_on_eight_are_the_same"
+  },
+  {
+    "requirement": "The same builds give a hover the same number and the same files",
+    "scenario": "Pages of colored boxes whose files are kept",
+    "kind": "test",
+    "path": "tests/screens/hovers/written.rs",
+    "name": "the_files_of_pages_of_colored_boxes_have_the_hashes_that_are_kept"
   }
 ]
