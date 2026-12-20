@@ -329,21 +329,21 @@
     "name": "the_pointer_stands_at_the_middle_of_the_element"
   },
   {
-    "requirement": "A picture under the pointer is taken when the page rests again",
+    "requirement": "What a hover shows is taken at the end of each animation",
     "scenario": "A color that changes over 300 ms",
     "kind": "test",
     "path": "tests/screens/hovers/pictures.rs",
     "name": "a_color_that_changes_over_300_ms_is_taken_at_its_end"
   },
   {
-    "requirement": "A picture under the pointer is taken when the page rests again",
+    "requirement": "What a hover shows is taken at the end of each animation",
     "scenario": "A picture that the pointer loads",
     "kind": "test",
     "path": "tests/screens/hovers/pictures.rs",
     "name": "a_picture_that_the_pointer_loads_is_waited_for"
   },
   {
-    "requirement": "A picture under the pointer is taken when the page rests again",
+    "requirement": "What a hover shows is taken at the end of each animation",
     "scenario": "An animation without end under the pointer",
     "kind": "test",
     "path": "tests/screens/hovers/pictures.rs",
@@ -378,7 +378,7 @@
     "name": "a_link_whose_middle_shows_its_own_text_is_hovered"
   },
   {
-    "requirement": "A picture under the pointer is taken when the page rests again",
+    "requirement": "What a hover shows is taken at the end of each animation",
     "scenario": "The pictures at rest of a screen with hovers",
     "kind": "test",
     "path": "tests/screens/hovers/compared.rs",
@@ -467,5 +467,208 @@
     "kind": "test",
     "path": "tests/screens/hovers/compared.rs",
     "name": "a_number_under_the_pointer_that_the_server_writes_anew_differs_at_each_load"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Each style that makes another kind",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "each_style_that_the_materials_tell_makes_another_kind"
+  },
+  {
+    "requirement": "What a hover shows is taken at the end of each animation",
+    "scenario": "A layer that a script draws in the next frame",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_layer_that_a_script_draws_in_the_next_frame_is_taken"
+  },
+  {
+    "requirement": "What a hover shows is taken at the end of each animation",
+    "scenario": "A layer that a timer draws",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_layer_that_a_timer_draws_is_not_waited_for"
+  },
+  {
+    "requirement": "What a hover shows is taken at the end of each animation",
+    "scenario": "A request that does not end",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_request_that_the_hover_begins_and_that_does_not_end_is_waited_for_five_seconds"
+  },
+  {
+    "requirement": "What a hover shows is taken at the end of each animation",
+    "scenario": "A request that began before the hover",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_request_that_began_before_the_hover_is_not_waited_for"
+  },
+  {
+    "requirement": "What a hover shows is taken at the end of each animation",
+    "scenario": "A list that a script writes from an answer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_list_that_a_script_writes_from_an_answer_is_taken"
+  },
+  {
+    "requirement": "What a hover shows is taken at the end of each animation",
+    "scenario": "Two pictures of other heights that the pointer loads",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "two_pictures_of_other_heights_that_the_pointer_loads_are_a_change"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "A color that stays",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_color_that_a_script_leaves_names_the_next_kind_as_not_hovered"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "A color that goes over 300 ms",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_color_that_goes_over_300_ms_leaves_the_page_at_rest"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "The kinds after a menu that stays",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "the_kind_after_a_menu_that_stays_is_drawn_in_no_picture"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "Two pairs of one kind",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "of_two_pairs_of_one_kind_the_first_alone_is_hovered"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "A row that answers the hover of its link",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "a_row_that_answers_the_hover_of_its_link_is_drawn_in_that_color"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "A layer that a script draws when a mouse comes",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "a_layer_that_a_script_draws_when_a_mouse_comes_is_drawn_and_goes_when_it_leaves"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "A script that asks whether the event is of the user",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "a_script_that_asks_whether_the_event_is_of_the_user_draws_nothing"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "A page that counts the moves of the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "the_hovers_move_the_pointer_of_the_engine_by_nothing"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "A link with a rule of its own",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "a_link_with_a_rule_of_its_own_is_drawn_in_its_color_and_left_at_rest"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "Each event of a mouse that comes",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "each_event_of_a_mouse_that_comes_reaches_the_element_at_its_middle"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "Each event of a mouse that leaves",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "each_event_of_a_mouse_that_leaves_reaches_the_element"
+  },
+  {
+    "requirement": "An element is hovered without the pointer of the engine",
+    "scenario": "A menu that the row of a link opens",
+    "kind": "test",
+    "path": "tests/screens/hovers/without_the_pointer.rs",
+    "name": "a_menu_that_the_row_of_a_link_opens_is_drawn_and_closed"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "Hovers that change the same take no picture",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "hovers_that_change_the_same_in_both_builds_take_no_picture"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "One hover of four that changes otherwise",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "of_four_hovers_the_one_that_changes_otherwise_alone_takes_pictures"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A layer of a style sheet whose corner differs",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "a_layer_of_a_style_sheet_whose_corner_differs_is_a_change"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "Each value that is read",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "each_value_that_is_read_tells_a_change"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A layer that a script draws in one build alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "a_layer_that_a_script_draws_in_one_build_alone_is_a_change"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A canvas that draws otherwise under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "a_canvas_that_draws_otherwise_under_the_pointer_is_a_change"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A mask that differs under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "a_mask_under_the_pointer_is_no_change"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A row that moves under the pointer by the same in both builds",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "a_layer_that_opens_below_a_link_that_moved_is_no_change_under_the_pointer"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A mark that goes under the pointer in one build alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "a_mark_that_goes_under_the_pointer_in_one_build_alone_is_a_change"
+  },
+  {
+    "requirement": "A hover is drawn only when it changes otherwise in one build",
+    "scenario": "A hover that differs before a menu that stays",
+    "kind": "test",
+    "path": "tests/screens/hovers/read.rs",
+    "name": "the_pictures_of_a_hover_that_differs_are_taken_before_a_menu_that_stays_opens"
   }
 ]

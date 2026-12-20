@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::thread::{self, ScopedJoinHandle};
 
 use super::{
-    Drawn, Failure, Held, NotHovered, OfALook, Pressable, Reason, Rest, Under, Unread, hover_one,
-    joined, name_of_a_picture_at_rest, name_of_a_picture_under_the_pointer, page_at_rest,
-    under_the_pointer, unfit_at_rest,
+    Change, Drawn, Failure, Held, NotHovered, OfALook, Pressable, Reason, Rest, Under, Unread,
+    hover_one, joined, left_changed, name_of_a_picture_at_rest,
+    name_of_a_picture_under_the_pointer, page_at_rest, unfit_at_rest,
 };
 use crate::elements::{Sides, pairs_between};
-use crate::page::Page;
+use crate::page::{Hovered, Page};
 use crate::place::Place;
 use crate::points::{self, Answered, Picture, differ_under_the_pointer, verdict_under_the_pointer};
 use crate::request::Look;
@@ -35,6 +35,17 @@ pub struct UnderThePointer {
 pub enum Choice {
     Pair { before: usize, after: usize },
     Alone(usize),
+}
+
+#[derive(Clone, Copy)]
+enum Pictured {
+    Always,
+    WhereTheReadingsDiffer,
+}
+
+struct HoveredPair {
+    unread: Option<Sides<Unread>>,
+    left_changed: Sides<bool>,
 }
 
 struct Differing {
@@ -380,8 +391,9 @@ impl Studio {
                 .extend(named((Reason::PageChanged, build)));
             return Ok(None);
         }
-        let unders = match self.pair_hovered(shown, (rests, (before, after)))? {
-            Ok(unders) => unders,
+        let pair = ((before, after), Pictured::WhereTheReadingsDiffer);
+        let hovered = match self.pair_hovered(shown, pair)? {
+            Ok(hovered) => hovered,
             Err(build) => {
                 looking
                     .drawn
@@ -390,21 +402,15 @@ impl Studio {
                 return Ok(None);
             }
         };
-        looking.left_changed = Sides {
-            before: unders.before.1,
-            after: unders.after.1,
-        };
-        Ok(Some(Sides {
-            before: unders.before.0,
-            after: unders.after.0,
-        }))
+        looking.left_changed = hovered.left_changed;
+        Ok(hovered.unread)
     }
 
     fn pair_hovered(
         &mut self,
         (pages, look): (&Sides<Held>, &Look),
-        (rests, (before, after)): (&Sides<Rest>, (usize, usize)),
-    ) -> Result<Result<Sides<(Unread, bool)>, Builds>, Fault> {
+        ((before, after), pictured): ((usize, usize), Pictured),
+    ) -> Result<Result<HoveredPair, Builds>, Fault> {
         let middle_before = self.camera.middle_of(&pages.before.page, before);
         let middle_before = middle_before.map_err(Build::Before.page_fault())?;
         let middle_after = self.camera.middle_of(&pages.after.page, after);
@@ -413,22 +419,63 @@ impl Studio {
         if let Some(build) = Builds::where_it_holds(covered.0, covered.1) {
             return Ok(Err(build));
         }
-        let under_before = under_the_pointer(
-            &mut self.camera,
-            (&pages.before.page, look),
-            (&rests.before, before, middle_before),
-        );
-        let under_before = under_before.map_err(fault_of(Build::Before))?;
-        let under_after = under_the_pointer(
-            &mut self.camera,
-            (&pages.after.page, look),
-            (&rests.after, after, middle_after),
-        );
-        let under_after = under_after.map_err(fault_of(Build::After))?;
-        Ok(Ok(Sides {
-            before: under_before,
-            after: under_after,
+        let (page_before, page_after) = (&pages.before.page, &pages.after.page);
+        let (hovered_before, read_before) =
+            self.hovered_in((page_before, before, Build::Before), pictured)?;
+        let (hovered_after, read_after) =
+            self.hovered_in((page_after, after, Build::After), pictured)?;
+        let is_pictured = match pictured {
+            Pictured::Always => true,
+            Pictured::WhereTheReadingsDiffer => read_before != read_after,
+        };
+        let unread = if is_pictured {
+            Some(Sides {
+                before: self.pictured((page_before, look), (before, Build::Before))?,
+                after: self.pictured((page_after, look), (after, Build::After))?,
+            })
+        } else {
+            None
+        };
+        let left_before = left_changed(&mut self.camera, (page_before, hovered_before));
+        let left_before = left_before.map_err(fault_of(Build::Before))?;
+        let left_after = left_changed(&mut self.camera, (page_after, hovered_after));
+        let left_after = left_after.map_err(fault_of(Build::After))?;
+        Ok(Ok(HoveredPair {
+            unread,
+            left_changed: Sides {
+                before: left_before,
+                after: left_after,
+            },
         }))
+    }
+
+    fn hovered_in(
+        &mut self,
+        (page, pressable, build): (&Page, usize, Build),
+        pictured: Pictured,
+    ) -> Result<(Hovered, Option<Vec<Change>>), Fault> {
+        let fault = build.page_fault();
+        let hovered = self.camera.hover(page, pressable).map_err(&fault)?;
+        let read = match pictured {
+            Pictured::Always => None,
+            Pictured::WhereTheReadingsDiffer => {
+                Some(self.camera.changes_under(page, pressable).map_err(&fault)?)
+            }
+        };
+        Ok((hovered, read))
+    }
+
+    fn pictured(
+        &mut self,
+        (page, look): (&Page, &Look),
+        (pressable, build): (usize, Build),
+    ) -> Result<Unread, Fault> {
+        let taken = self.camera.picture(page, look);
+        Ok(Unread {
+            pressable,
+            taken: taken.map_err(build.page_fault())?,
+            values: Vec::new(),
+        })
     }
 
     fn confirmed(
@@ -483,14 +530,14 @@ impl Studio {
                 if !chosen.contains(&choice) {
                     continue;
                 }
-                let Ok(unders) = self.pair_hovered((pages, look), (rests, pair))? else {
+                let hovered = self.pair_hovered((pages, look), (pair, Pictured::Always))?;
+                let Ok(hovered) = hovered else {
                     continue;
                 };
-                left_changed = Sides {
-                    before: unders.before.1,
-                    after: unders.after.1,
+                left_changed = hovered.left_changed;
+                let Some(Sides { before, after }) = hovered.unread else {
+                    continue;
                 };
-                let (before, after) = (unders.before.0, unders.after.0);
                 let readings = Sides {
                     before: scope.spawn(move || before.read_against(&rests.before)),
                     after: scope.spawn(move || after.read_against(&rests.after)),

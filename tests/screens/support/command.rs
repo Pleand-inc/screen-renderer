@@ -1,10 +1,13 @@
 #![cfg(test)]
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use serde::Deserialize;
 
 pub struct Ended {
     pub status: Option<i32>,
@@ -48,7 +51,52 @@ fn calling(call: &str, (folder, request): (&Path, &str)) -> Command {
 }
 
 pub fn ended(command: &mut Command) -> Ended {
+    let _beside = super::beside_other_runs();
     Ended::of(command.output().unwrap())
+}
+
+pub fn engine_that_notes_what_it_is_asked(folder: &Path) -> PathBuf {
+    let installed = Ended::of(command(&["install"]).output().unwrap());
+    let engine = PathBuf::from(installed.said.trim());
+    let in_the_cache = engine.iter().rev().take(3).collect::<Vec<_>>();
+    let cache = folder.join("cache");
+    let program = in_the_cache
+        .into_iter()
+        .rev()
+        .fold(cache.clone(), |path, part| path.join(part));
+    let notes = folder.join("asked");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    fs::create_dir_all(&notes).unwrap();
+    fs::write(
+        &program,
+        format!(
+            "#!/bin/sh\ntee \"{}/$$\" <&3 | \"{}\" \"$@\" 3<&0\n",
+            notes.display(),
+            engine.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    cache
+}
+
+pub fn asked_of_the_engine(folder: &Path) -> Vec<String> {
+    let notes = fs::read_dir(folder.join("asked")).unwrap();
+    let asked = notes.map(|note| {
+        let text = fs::read(note.unwrap().path()).unwrap();
+        let questions = text.split(|byte| *byte == 0).filter(|one| !one.is_empty());
+        let methods = questions.map(|one| serde_json::from_slice::<Question>(one).unwrap().method);
+        methods.collect::<Vec<_>>()
+    });
+    let mut loaded = asked.filter(|methods| methods.iter().any(|one| one == "Page.navigate"));
+    let methods = loaded.next().unwrap();
+    assert!(loaded.next().is_none());
+    methods
+}
+
+#[derive(Deserialize)]
+struct Question {
+    method: String,
 }
 
 pub fn started(command: &mut Command) -> Child {

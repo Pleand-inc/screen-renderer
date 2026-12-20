@@ -103,6 +103,14 @@ impl Traffic {
         self.open.is_empty()
     }
 
+    pub fn open(&self) -> BTreeSet<String> {
+        self.open.clone()
+    }
+
+    pub fn has_ended_each_begun_since(&self, open: &BTreeSet<String>) -> bool {
+        self.open.is_subset(open)
+    }
+
     pub fn status_of(&self, frame: &str) -> Option<u32> {
         let mut answers = self.answers.iter().rev();
         answers
@@ -173,6 +181,20 @@ mod tests {
         assert!(!traffic.is_quiet());
         traffic.note(Event::Ended("2".to_string()));
         assert!(traffic.is_quiet());
+    }
+
+    #[test]
+    fn the_requests_begun_since_a_moment_have_ended_when_each_that_is_open_was_open_then() {
+        let mut traffic = Traffic::default();
+        traffic.note(Event::Asked("earlier".to_string()));
+        let open = traffic.open();
+        assert!(traffic.has_ended_each_begun_since(&open));
+        traffic.note(Event::Asked("later".to_string()));
+        assert!(!traffic.has_ended_each_begun_since(&open));
+        traffic.note(Event::Ended("later".to_string()));
+        assert!(traffic.has_ended_each_begun_since(&open));
+        traffic.note(Event::Ended("earlier".to_string()));
+        assert!(traffic.has_ended_each_begun_since(&open));
     }
 
     #[test]
