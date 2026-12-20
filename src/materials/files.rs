@@ -39,9 +39,7 @@ impl fmt::Display for Failure {
             Self::NotWritten(cause) => {
                 write!(formatter, "the materials cannot be written: {cause}")
             }
-            Self::Stopped(cause) => {
-                write!(formatter, "the writing of the pictures stopped: {cause:?}")
-            }
+            Self::Stopped(_) => formatter.write_str("a thread that writes the pictures stopped"),
         }
     }
 }
@@ -325,7 +323,7 @@ mod tests {
 
     use png::{BitDepth, ColorType, Encoder};
 
-    use super::{Folder, PICTURES};
+    use super::{Failure, Folder, PICTURES};
     use crate::hover::{self, Kept, Pressable};
     use crate::materials::facts::{Files, Hover, MaterialsOfOneBuild, Shown};
     use crate::materials::hovers::{cuts_of, drawn_of, pictures_of};
@@ -466,5 +464,11 @@ mod tests {
         let one = written_on(1);
         assert_eq!(one.len(), 161);
         assert_eq!(one, written_on(8));
+    }
+
+    #[test]
+    fn a_thread_that_stopped_writing_is_told_in_words() {
+        let told = Failure::Stopped(Box::new(())).to_string();
+        assert_eq!(told, "a thread that writes the pictures stopped");
     }
 }

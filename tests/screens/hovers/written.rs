@@ -7,7 +7,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::support::app::App;
-use crate::support::{Drawing, NARROW, Trial, WIDE};
+use crate::support::{Drawing, NARROW, Trial, WIDE, hovered, screen};
 
 const BOXES: &str = "<style>body { padding: 40px } a, button, summary { all: unset; display: block; margin-bottom: 24px; width: var(--width); height: 40px; background: var(--rest) } a:hover, button:hover, summary:hover { background: var(--hover) }</style>";
 
@@ -245,7 +245,8 @@ fn boxes_of(build_after: bool) -> App {
             (100, "rgb(0, 255, 0)", "rgb(255, 0, 255)"),
         ));
     }
-    App::of_pages(&[("/boxes", &page(&elements))])
+    let new = format!("<div style='width: 300px; height: 80px; background: {rest}'></div>");
+    App::of_pages(&[("/boxes", &page(&elements)), ("/new", &page(&[new]))])
 }
 
 const KEPT: &str = include_str!("boxes.sha256");
@@ -255,10 +256,12 @@ fn the_files_of_pages_of_colored_boxes_have_the_hashes_that_are_kept() {
     let drawn = Drawing::of(boxes_of(true))
         .on(&["/boxes"])
         .drawn("hovers-of-boxes");
-    let told = Trial::of(boxes_of(false), boxes_of(true))
-        .on(&["/boxes"])
-        .with_hovers()
-        .told("compare-of-boxes");
+    let mut trial = Trial::of(boxes_of(false), boxes_of(true));
+    trial.screens = vec![
+        hovered(&screen("/boxes", ("plain", true, true))),
+        screen("/new", ("plain", false, true)),
+    ];
+    let told = trial.told("compare-of-boxes");
     let mut found = BTreeMap::new();
     for (call, folder) in [("hovers", &drawn.folder), ("compare", &told.folder)] {
         let hashes = hashes_in(folder).into_iter();
