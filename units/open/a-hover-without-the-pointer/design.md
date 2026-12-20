@@ -23,7 +23,8 @@
 
 - After the hover the animations are put at their end, one frame passes, and the requests that began since are waited for, for 5 seconds at most.
 - Reason: a rule of a style sheet answers in that frame, and a transition is at its end. The wait of 100 ms twice a hover was 205 ms of the 426 ms that a hover takes.
-- One frame passes after the last request. Reason: a script that writes an answer into the page does so after the request ended.
+- One frame passes after the last request, and the animations are put at their end once more before it. Reason: a script that writes an answer into the page does so after the request ended, and a script that begins an animation in the frame after the events, such as the exit of a tip that is removed when its animation ends, otherwise leaves that element in the page.
+- The engine draws its frames without the limit of 60 a second. Reason: with the limit, the picture under the pointer came 60 to 70 ms after the events, after a timer of 50 ms had drawn; without it, 20 to 30 ms.
 - The same is waited after a hover ended. Reason: a color that goes with a transition is otherwise read on its way, and the page is taken for one that did not come back.
 - Kept: the wait for a request, which costs nothing where no request begins, and without which a picture that a hover loads is missing.
 - Given up: a script that draws after a timer. The wait until the page rests caught one that drew within 100 ms and none later.
@@ -58,8 +59,17 @@
 
 - Each scenario of the delta has a test that draws pages written for it.
 - The scenarios that the specs hold stay and pass.
+- The two tests of a layer that a script draws in the next frame and after a timer take a lock on a file of the build alone, and each other run of the tests takes it shared. Reason: while other tests drew, the picture under the pointer came after the timer.
 - The mutants of the lines that this change touches.
-- The measures: `hovers` and `compare` with and without the hover on the requests of the unit `2026-12-20-a-faster-hover`, with the tool of this change and with the tool at the base, with the times and with each change, hover and element not hovered that one tells and the other does not.
+- The measures: the requests of the unit `2026-12-20-a-faster-hover`, run twice with the tool built from this change and twice with the tool built from `develop`, on one machine of 10 cores. Each change, hover and element not hovered that the tools tell was held against the other by its screen, its look and its element, with the bytes of the cut of each hover.
+
+| Request | `develop` | This change |
+| --- | --- | --- |
+| `hovers`, 46 screens, 155 hovers and elements not hovered | 30.1 s, 29.8 s | 20.6 s, 20.5 s |
+| `compare` with the hover, 46 screens | 109.4 s, 109.6 s | 74.0 s, 73.9 s |
+| `compare` without the hover | 23.2 s, 23.0 s | 23.5 s, 23.5 s |
+
+- What the tools tell: after the change, the same in each run of each request, and the cut of each hover the same bytes. Before the last frame of a hover ended the animations again, 11 elements of 4 screens in each of `hovers` and `compare` with the hover were told otherwise: a tip of the page stayed after the hover with `opacity: 0`, since its exit animation began in the frame after the events and the page removed it when that animation ended. The next kinds were named `page changed`, and their hovers and the changes under the pointer were missing.
 
 ## Scenario review
 
