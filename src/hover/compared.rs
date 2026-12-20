@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::thread::{self, ScopedJoinHandle};
 
 use super::{
-    Drawn, Failure, Held, NotHovered, OfALook, Pressable, Reason, Rest, Under, hover_one,
-    name_of_a_picture_at_rest, name_of_a_picture_under_the_pointer, page_at_rest,
+    Drawn, Failure, Held, NotHovered, OfALook, Pressable, Reason, Rest, Under, Unread, hover_one,
+    joined, name_of_a_picture_at_rest, name_of_a_picture_under_the_pointer, page_at_rest,
     under_the_pointer, unfit_at_rest,
 };
 use crate::elements::{Sides, pairs_between};
@@ -88,12 +89,50 @@ pub fn choices(
     chosen
 }
 
-fn answered(rest: &Rest, (pressable, under): (usize, Picture)) -> Option<Answered> {
+fn answered(rest: &Rest, (pressable, under): (usize, Option<Picture>)) -> Option<Answered> {
     let corner = rest.pressable.get(pressable)?.place;
     Some(Answered {
         corner,
         rest: rest.picture.clone(),
-        under,
+        under: under.unwrap_or_else(|| rest.picture.clone()),
+    })
+}
+
+fn answered_by_both(
+    rests: &Sides<Rest>,
+    ((before, after), pictures): ((usize, usize), Sides<Option<Picture>>),
+) -> Option<Sides<Answered>> {
+    Some(Sides {
+        before: answered(&rests.before, (before, pictures.before))?,
+        after: answered(&rests.after, (after, pictures.after))?,
+    })
+}
+
+fn differing(
+    rests: &Sides<Rest>,
+    (pair, unders): ((usize, usize), Sides<Under>),
+) -> Result<Option<Differing>, Fault> {
+    let pictures = Sides {
+        before: unders.before.other_than_at_rest,
+        after: unders.after.other_than_at_rest,
+    };
+    let Some(second) = answered_by_both(rests, (pair, pictures)) else {
+        return Ok(None);
+    };
+    let differ = differ_under_the_pointer((&second.before, &second.after));
+    Ok(differ.map_err(picture_fault)?.then_some(Differing {
+        before: pair.0,
+        after: pair.1,
+        second,
+    }))
+}
+
+fn both_joined(
+    readings: Sides<ScopedJoinHandle<'_, Result<Under, Failure>>>,
+) -> Result<Sides<Under>, Fault> {
+    Ok(Sides {
+        before: joined(readings.before).map_err(fault_of(Build::Before))?,
+        after: joined(readings.after).map_err(fault_of(Build::After))?,
     })
 }
 
@@ -246,26 +285,53 @@ impl Studio {
                 build: Build::After,
                 failure,
             })?;
-        for choice in self.chosen(pages, &rests)? {
-            match choice {
-                Choice::Alone(after) => {
-                    let shown = (of, look, &pages.after.page, at_rest.as_str());
-                    self.alone_looked_at(shown, (&rests.after, after, &mut looking))?;
-                }
-                Choice::Pair { before, after } => {
-                    let pair = (&rests, (before, after), &mut looking);
-                    self.pair_looked_at((pages, look), pair)?;
+        let chosen = self.chosen(pages, &rests)?;
+        let rests = &rests;
+        thread::scope(|scope| {
+            let mut alone = Vec::new();
+            let mut pairs = Vec::new();
+            for choice in chosen {
+                match choice {
+                    Choice::Alone(after) => {
+                        let shown = (look, &pages.after.page);
+                        let hovered =
+                            self.alone_looked_at(shown, (&rests.after, after, &mut looking))?;
+                        let reading =
+                            |unread: Unread| scope.spawn(move || unread.read_against(&rests.after));
+                        alone.extend(hovered.map(reading));
+                    }
+                    Choice::Pair { before, after } => {
+                        let pair = (rests, (before, after), &mut looking);
+                        let hovered = self.pair_looked_at((pages, look), pair)?;
+                        let readings = |unread: Sides<Unread>| Sides {
+                            before: scope.spawn(move || unread.before.read_against(&rests.before)),
+                            after: scope.spawn(move || unread.after.read_against(&rests.after)),
+                        };
+                        pairs.extend(hovered.map(|unread| ((before, after), readings(unread))));
+                    }
                 }
             }
-        }
-        Ok(looking)
+            for reading in alone {
+                let under = joined(reading).map_err(fault_of(Build::After))?;
+                let kept = (rests.after.pressable.as_slice(), at_rest.as_str(), under);
+                looking
+                    .drawn
+                    .hovers
+                    .extend(self.kept((of, Build::After), kept)?);
+            }
+            for (pair, readings) in pairs {
+                let unders = both_joined(readings)?;
+                looking.differing.extend(differing(rests, (pair, unders))?);
+            }
+            Ok(looking)
+        })
     }
 
     fn alone_looked_at(
         &mut self,
-        (of, look, page, at_rest): ((usize, usize), &Look, &Page, &str),
+        (look, page): (&Look, &Page),
         (rest, after, looking): (&Rest, usize, &mut Looking),
-    ) -> Result<(), Fault> {
+    ) -> Result<Option<Unread>, Fault> {
         let named = |reason| {
             rest.pressable.get(after).map(|element| NotHovered {
                 element: element.clone(),
@@ -275,25 +341,26 @@ impl Studio {
         };
         if looking.left_changed.after {
             looking.drawn.not_hovered.extend(named(Reason::PageChanged));
-            return Ok(());
+            return Ok(None);
         }
         let hovered = hover_one(&mut self.camera, (page, look), (rest, after));
         match hovered.map_err(fault_of(Build::After))? {
-            Ok((under, left_changed)) => {
+            Ok((unread, left_changed)) => {
                 looking.left_changed.after = left_changed;
-                let kept = self.kept((of, Build::After), (&rest.pressable, at_rest, under))?;
-                looking.drawn.hovers.extend(kept);
+                Ok(Some(unread))
             }
-            Err(reason) => looking.drawn.not_hovered.extend(named(reason)),
+            Err(reason) => {
+                looking.drawn.not_hovered.extend(named(reason));
+                Ok(None)
+            }
         }
-        Ok(())
     }
 
     fn pair_looked_at(
         &mut self,
         shown: (&Sides<Held>, &Look),
         (rests, (before, after), looking): (&Sides<Rest>, (usize, usize), &mut Looking),
-    ) -> Result<(), Fault> {
+    ) -> Result<Option<Sides<Unread>>, Fault> {
         let named = |(reason, build): (Reason, Builds)| {
             let element = match build {
                 Builds::Before => rests.before.pressable.get(before),
@@ -311,7 +378,7 @@ impl Studio {
                 .drawn
                 .not_hovered
                 .extend(named((Reason::PageChanged, build)));
-            return Ok(());
+            return Ok(None);
         }
         let unders = match self.pair_hovered(shown, (rests, (before, after)))? {
             Ok(unders) => unders,
@@ -320,42 +387,24 @@ impl Studio {
                     .drawn
                     .not_hovered
                     .extend(named((Reason::Covered, build)));
-                return Ok(());
+                return Ok(None);
             }
         };
         looking.left_changed = Sides {
             before: unders.before.1,
             after: unders.after.1,
         };
-        let second = Sides {
-            before: answered(&rests.before, (before, unders.before.0.picture)),
-            after: answered(&rests.after, (after, unders.after.0.picture)),
-        };
-        if let Sides {
-            before: Some(before_answered),
-            after: Some(after_answered),
-        } = second
-        {
-            let pair = (&before_answered, &after_answered);
-            if differ_under_the_pointer(pair).map_err(picture_fault)? {
-                looking.differing.push(Differing {
-                    before,
-                    after,
-                    second: Sides {
-                        before: before_answered,
-                        after: after_answered,
-                    },
-                });
-            }
-        }
-        Ok(())
+        Ok(Some(Sides {
+            before: unders.before.0,
+            after: unders.after.0,
+        }))
     }
 
     fn pair_hovered(
         &mut self,
         (pages, look): (&Sides<Held>, &Look),
         (rests, (before, after)): (&Sides<Rest>, (usize, usize)),
-    ) -> Result<Result<Sides<(Under, bool)>, Builds>, Fault> {
+    ) -> Result<Result<Sides<(Unread, bool)>, Builds>, Fault> {
         let middle_before = self.camera.middle_of(&pages.before.page, before);
         let middle_before = middle_before.map_err(Build::Before.page_fault())?;
         let middle_after = self.camera.middle_of(&pages.after.page, after);
@@ -419,62 +468,89 @@ impl Studio {
             return Ok((pointed, left_changed));
         }
         let chosen = self.chosen(pages, &rests)?;
-        for one in differing {
-            if left_changed.before || left_changed.after {
-                break;
+        let rests = &rests;
+        thread::scope(|scope| {
+            let mut pairs = Vec::new();
+            for one in differing {
+                if left_changed.before || left_changed.after {
+                    break;
+                }
+                let pair = (one.before, one.after);
+                let choice = Choice::Pair {
+                    before: pair.0,
+                    after: pair.1,
+                };
+                if !chosen.contains(&choice) {
+                    continue;
+                }
+                let Ok(unders) = self.pair_hovered((pages, look), (rests, pair))? else {
+                    continue;
+                };
+                left_changed = Sides {
+                    before: unders.before.1,
+                    after: unders.after.1,
+                };
+                let (before, after) = (unders.before.0, unders.after.0);
+                let readings = Sides {
+                    before: scope.spawn(move || before.read_against(&rests.before)),
+                    after: scope.spawn(move || after.read_against(&rests.after)),
+                };
+                pairs.push((one, readings));
             }
-            let pair = (one.before, one.after);
-            let choice = Choice::Pair {
-                before: pair.0,
-                after: pair.1,
-            };
-            if !chosen.contains(&choice) {
-                continue;
+            for (one, readings) in pairs {
+                let unders = both_joined(readings)?;
+                let (unsteady, changed) = self.confirmed_pair((of, rests), (one, unders))?;
+                pointed.unsteady.extend(unsteady);
+                pointed.changes.extend(changed);
             }
-            let Ok(unders) = self.pair_hovered((pages, look), (&rests, pair))? else {
-                continue;
-            };
-            left_changed = Sides {
-                before: unders.before.1,
-                after: unders.after.1,
-            };
-            let (under_before, under_after) = (unders.before.0, unders.after.0);
-            let (bytes_before, bytes_after) = (under_before.taken.bytes, under_after.taken.bytes);
-            let third = (
-                answered(&rests.before, (pair.0, under_before.picture)),
-                answered(&rests.after, (pair.1, under_after.picture)),
-            );
-            let (Some(third_before), Some(third_after)) = third else {
-                continue;
-            };
-            let verdict = verdict_under_the_pointer(
-                (&one.second.before, &one.second.after),
-                (&third_before, &third_after),
-            );
-            let verdict = verdict.map_err(picture_fault)?;
-            pointed.unsteady.extend(verdict.unsteady);
-            let (Some(difference), Some(element)) =
-                (verdict.difference, rests.after.pressable.get(pair.1))
-            else {
-                continue;
-            };
-            let mut pictures = Sides::<String>::default();
-            for (build, bytes, name) in [
-                (Build::Before, &bytes_before, &mut pictures.before),
-                (Build::After, &bytes_after, &mut pictures.after),
-            ] {
-                *name = name_of_a_picture_under_the_pointer(of, (pair.1, build));
-                self.keep(name, bytes)
-                    .map_err(|failure| Fault { build, failure })?;
-            }
-            pointed.changes.push(Changed {
-                element: element.clone(),
-                part: difference.part,
-                look: difference.look,
-                pictures,
-            });
+            Ok((pointed, left_changed))
+        })
+    }
+
+    fn confirmed_pair(
+        &self,
+        (of, rests): ((usize, usize), &Sides<Rest>),
+        (one, unders): (Differing, Sides<Under>),
+    ) -> Result<(Vec<Place>, Option<Changed>), Fault> {
+        let pair = (one.before, one.after);
+        let Sides { before, after } = unders;
+        let bytes = Sides {
+            before: before.taken.bytes,
+            after: after.taken.bytes,
+        };
+        let pictures = Sides {
+            before: before.other_than_at_rest,
+            after: after.other_than_at_rest,
+        };
+        let Some(third) = answered_by_both(rests, (pair, pictures)) else {
+            return Ok((Vec::new(), None));
+        };
+        let verdict = verdict_under_the_pointer(
+            (&one.second.before, &one.second.after),
+            (&third.before, &third.after),
+        );
+        let verdict = verdict.map_err(picture_fault)?;
+        let (Some(difference), Some(element)) =
+            (verdict.difference, rests.after.pressable.get(pair.1))
+        else {
+            return Ok((verdict.unsteady, None));
+        };
+        let mut pictures = Sides::<String>::default();
+        for (build, bytes, name) in [
+            (Build::Before, &bytes.before, &mut pictures.before),
+            (Build::After, &bytes.after, &mut pictures.after),
+        ] {
+            *name = name_of_a_picture_under_the_pointer(of, (pair.1, build));
+            self.keep(name, bytes)
+                .map_err(|failure| Fault { build, failure })?;
         }
-        Ok((pointed, left_changed))
+        let changed = Changed {
+            element: element.clone(),
+            part: difference.part,
+            look: difference.look,
+            pictures,
+        };
+        Ok((verdict.unsteady, Some(changed)))
     }
 }
 
