@@ -220,6 +220,41 @@ fn a_screen_whose_hovers_do_not_differ_is_loaded_twice() {
 }
 
 #[test]
+fn of_two_pairs_of_one_kind_the_first_alone_is_hovered() {
+    let page = |rule: &str| {
+        format!(
+            "<style>a {{ display: inline-block; width: 80px }} a:hover {{ color: rgb(0, 0, 255) }} {rule}</style><a href=/1>One</a> <a href=/2>Two</a>"
+        )
+    };
+    let told = Trial::of_bodies(&page(""), &page("a + a:hover { color: rgb(255, 0, 0) }"))
+        .with_hovers()
+        .told("hover-two-pairs-of-one-kind");
+    assert!(!states_of(&told).contains(&"hover"));
+}
+
+#[test]
+fn two_pictures_of_other_heights_that_the_pointer_loads_are_a_change() {
+    let app = |height: u32| {
+        App::that_answers(move |asked| {
+            match asked.path() {
+            "/late.svg" => Answer::of(
+                "image/svg+xml",
+                format!("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='{height}'><rect width='100' height='{height}' fill='rgb(0,255,0)'/></svg>").into_bytes(),
+            )
+            .after(400),
+            _ => Answer::page(
+                "<style>a { display: block; width: 100px } a:hover::after { content: url(/late.svg); display: block }</style><a href=/x>More</a><p>Words</p>",
+            ),
+        }
+        })
+    };
+    let told = Trial::of(app(40), app(80))
+        .with_hovers()
+        .told("hover-two-late-pictures");
+    assert_eq!(states_of(&told), ["hover"]);
+}
+
+#[test]
 fn a_layer_that_one_load_draws_by_chance_is_no_change() {
     let page = |layer: bool| {
         let drawn = if layer {

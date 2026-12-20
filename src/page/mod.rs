@@ -1,5 +1,6 @@
 mod questions;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
@@ -12,18 +13,19 @@ use crate::elements::{Element, names_of_the_styles};
 use crate::engine::base64::bytes_in;
 use crate::engine::pipe::{self, Asking, Engine, Inbox, Line, Nothing, Start};
 use crate::engine::traffic::Traffic;
-use crate::hover::{Middle, Pressable};
+use crate::hover::{Change, Middle, Pressable};
 use crate::place::Place;
 use crate::request::{Cookie, Look, Scheme};
 use questions::{
-    Attach, Capture, Clip, Context, Evaluate, Evaluated, Feature, KeptCookie, KeptCookies, Media,
-    Metrics, MouseMoved, Navigate, Navigated, NewContext, NewScript, NewTarget, NewWorld, NoParams,
+    Attach, Capture, Clip, Context, Document, Evaluate, EvaluateToObjects, Evaluated, Feature,
+    ForcedState, Group, Held, KeptCookie, KeptCookies, Media, Metrics, Navigate, Navigated,
+    NewContext, NewScript, NewTarget, NewWorld, NoParams, Node, NodeOf, Properties, PropertiesOf,
     Session, Shot, Target, Touch, World,
 };
 
 const READER: &str = include_str!("reader.js");
 
-const OFF_THE_PAGE: (f64, f64) = (-1.0, -1.0);
+const GROUP_OF_THE_HOVER: &str = "screen-renderer-hover";
 
 const PLACE_OF_THE_WINDOW: (u32, u32) = (200, 200);
 
@@ -94,6 +96,10 @@ pub struct Taken {
 pub struct Facts {
     pub title: String,
     pub ended_at: Option<String>,
+}
+
+pub struct Hovered {
+    nodes: Vec<i64>,
 }
 
 #[derive(Deserialize)]
@@ -294,29 +300,62 @@ impl Camera {
         self.traffic(page).status_of(&frame)
     }
 
-    fn evaluated<Content: DeserializeOwned>(
-        &mut self,
-        page: &Page,
-        call: &str,
-    ) -> Result<Content, Failure> {
+    fn world(&mut self, page: &Page) -> Result<i64, Failure> {
         let world = NewWorld {
             frame_id: page.frame.clone(),
             world_name: "screen-renderer".to_string(),
         };
         let world = self.ask::<World>(page, ("Page.createIsolatedWorld", world))?;
-        let evaluate = Evaluate {
-            expression: format!("{}.{call}", READER.trim_end()),
-            context_id: world.execution_context_id,
-            await_promise: true,
-            return_by_value: true,
-        };
+        Ok(world.execution_context_id)
+    }
+
+    fn held<Content: DeserializeOwned>(
+        &mut self,
+        page: &Page,
+        (call, evaluate): (&str, impl Serialize),
+    ) -> Result<Held<Content>, Failure> {
         let evaluated = self.ask::<Evaluated<Content>>(page, ("Runtime.evaluate", evaluate))?;
         if let Some(exception) = evaluated.exception_details {
             let thrown = exception.exception.and_then(|thrown| thrown.description);
             return Err(Failure::Script(thrown.unwrap_or(exception.text)));
         }
-        let value = evaluated.result.and_then(|held| held.value);
+        let held = evaluated.result;
+        held.ok_or_else(|| Failure::Script(format!("`{call}` gave nothing")))
+    }
+
+    fn evaluated<Content: DeserializeOwned>(
+        &mut self,
+        page: &Page,
+        call: &str,
+    ) -> Result<Content, Failure> {
+        let evaluate = Evaluate {
+            expression: format!("{}.{call}", READER.trim_end()),
+            context_id: self.world(page)?,
+            await_promise: true,
+            return_by_value: true,
+        };
+        let value = self.held::<Content>(page, (call, evaluate))?.value;
         value.ok_or_else(|| Failure::Script(format!("`{call}` gave nothing")))
+    }
+
+    fn elements_given_by(&mut self, page: &Page, call: &str) -> Result<Vec<String>, Failure> {
+        let evaluate = EvaluateToObjects {
+            expression: format!("{}.{call}", READER.trim_end()),
+            context_id: self.world(page)?,
+            object_group: GROUP_OF_THE_HOVER.to_string(),
+        };
+        let held = self.held::<Nothing>(page, (call, evaluate))?;
+        let object_id = held
+            .object_id
+            .ok_or_else(|| Failure::Script(format!("`{call}` gave nothing")))?;
+        let asked = Properties {
+            object_id,
+            own_properties: true,
+        };
+        let PropertiesOf { result } = self.ask(page, ("Runtime.getProperties", asked))?;
+        let objects = result.into_iter().filter_map(|property| property.value);
+        let elements = objects.filter(|object| object.subtype.as_deref() == Some("node"));
+        Ok(elements.filter_map(|element| element.object_id).collect())
     }
 
     pub fn rest(&mut self, page: &Page) -> Result<(), Failure> {
@@ -325,7 +364,7 @@ impl Camera {
             let left = limit.saturating_duration_since(Instant::now()).as_millis();
             match self.evaluated::<bool>(page, &format!("rest({left})")) {
                 Ok(_) if self.traffic(page).is_quiet() || Instant::now() >= limit => return Ok(()),
-                Ok(_) => self.wait_for_the_requests(page, limit)?,
+                Ok(_) => self.wait_for_the_requests(page, (&BTreeSet::new(), limit))?,
                 Err(Failure::Engine(pipe::Failure::Refused(_)) | Failure::Script(_))
                     if Instant::now() < limit =>
                 {
@@ -337,8 +376,12 @@ impl Camera {
         }
     }
 
-    fn wait_for_the_requests(&mut self, page: &Page, limit: Instant) -> Result<(), Failure> {
-        while !self.traffic(page).is_quiet() {
+    fn wait_for_the_requests(
+        &mut self,
+        page: &Page,
+        (open, limit): (&BTreeSet<String>, Instant),
+    ) -> Result<(), Failure> {
+        while !self.traffic(page).has_ended_each_begun_since(open) {
             match self.line.hear_until(limit) {
                 Ok(_) => {}
                 Err(pipe::Failure::Late) => return Ok(()),
@@ -404,7 +447,7 @@ impl Camera {
     }
 
     pub fn middle_of(&mut self, page: &Page, pressable: usize) -> Result<Middle, Failure> {
-        self.evaluated(page, &format!("middleOf({pressable})"))
+        self.evaluated(page, &format!("isCovered({pressable})"))
     }
 
     pub fn styles_of(&mut self, page: &Page, pressable: usize) -> Result<Vec<String>, Failure> {
@@ -413,17 +456,72 @@ impl Camera {
         self.evaluated(page, &format!("stylesOf({pressable}, {names})"))
     }
 
-    pub fn point_at(&mut self, page: &Page, (x, y): (f64, f64)) -> Result<(), Failure> {
-        let moved = MouseMoved {
-            event: "mouseMoved".to_string(),
-            x,
-            y,
-        };
-        self.tell(page, ("Input.dispatchMouseEvent", moved))
+    pub fn hold_the_rest(&mut self, page: &Page, names: &[String]) -> Result<(), Failure> {
+        self.tell(page, ("DOM.enable", NoParams {}))?;
+        self.tell(page, ("CSS.enable", NoParams {}))?;
+        self.tell(page, ("DOM.getDocument", Document { depth: 0 }))?;
+        let names = serde_json::to_string(names);
+        let names = names.map_err(|cause| Failure::Script(cause.to_string()))?;
+        self.evaluated::<bool>(page, &format!("holdTheRest({names})"))
+            .map(|_| ())
     }
 
-    pub fn point_off_the_page(&mut self, page: &Page) -> Result<(), Failure> {
-        self.point_at(page, OFF_THE_PAGE)
+    pub fn hover(&mut self, page: &Page, pressable: usize) -> Result<Hovered, Failure> {
+        let open = self.traffic(page).open();
+        let elements = self.elements_given_by(page, &format!("chainToHover({pressable})"))?;
+        let mut nodes = Vec::new();
+        for object_id in elements {
+            let Node { node_id } = self.ask(page, ("DOM.requestNode", NodeOf { object_id }))?;
+            nodes.push(node_id);
+        }
+        let group = Group {
+            object_group: GROUP_OF_THE_HOVER.to_string(),
+        };
+        self.tell(page, ("Runtime.releaseObjectGroup", group))?;
+        let hovered = Hovered { nodes };
+        self.force(page, (&hovered, &["hover"]))?;
+        self.settled(page, ("enter()", &open))?;
+        Ok(hovered)
+    }
+
+    pub fn end_the_hover(&mut self, page: &Page, hovered: &Hovered) -> Result<(), Failure> {
+        let open = self.traffic(page).open();
+        self.force(page, (hovered, &[]))?;
+        self.settled(page, ("leave()", &open))
+    }
+
+    fn force(
+        &mut self,
+        page: &Page,
+        (hovered, classes): (&Hovered, &[&str]),
+    ) -> Result<(), Failure> {
+        for node_id in hovered.nodes.iter().copied() {
+            let forced = ForcedState {
+                node_id,
+                forced_pseudo_classes: classes.iter().map(ToString::to_string).collect(),
+            };
+            self.tell(page, ("CSS.forcePseudoState", forced))?;
+        }
+        Ok(())
+    }
+
+    fn settled(
+        &mut self,
+        page: &Page,
+        (call, open): (&str, &BTreeSet<String>),
+    ) -> Result<(), Failure> {
+        let limit = Instant::now() + LONGEST_UNREST;
+        self.evaluated::<bool>(page, call)?;
+        self.wait_for_the_requests(page, (open, limit))?;
+        self.evaluated::<bool>(page, "settle()").map(|_| ())
+    }
+
+    pub fn changes_under(&mut self, page: &Page, pressable: usize) -> Result<Vec<Change>, Failure> {
+        self.evaluated(page, &format!("changesUnder({pressable})"))
+    }
+
+    pub fn differs_from_the_rest(&mut self, page: &Page) -> Result<bool, Failure> {
+        self.evaluated(page, "differsFromTheRest()")
     }
 
     pub fn close(&mut self, page: Page) -> Result<(), Failure> {

@@ -1,9 +1,10 @@
 #![cfg(test)]
 
 use std::fs;
+use std::time::{Duration, Instant};
 
 use crate::support::app::{Answer, App};
-use crate::support::told::{Drawn, Picture};
+use crate::support::told::Drawn;
 use crate::support::{Drawing, NARROW, WIDE};
 
 const RED: [u8; 4] = [255, 0, 0, 255];
@@ -17,14 +18,6 @@ fn tags_and_lefts(drawn: &Drawn) -> Vec<(String, i64)> {
     hovers
         .map(|hover| (hover.element.tag.clone(), hover.element.place.left))
         .collect()
-}
-
-fn under_the_pointer(drawn: &Drawn, hover: usize) -> Picture {
-    drawn.picture(&drawn.materials.hovers[hover].pictures.hover)
-}
-
-fn at_rest(drawn: &Drawn, hover: usize) -> Picture {
-    drawn.picture(&drawn.materials.hovers[hover].pictures.rest)
 }
 
 #[test]
@@ -152,7 +145,7 @@ fn a_kind_is_hovered_on_each_screen_in_each_look() {
         .iter()
         .enumerate()
         .map(|(number, hover)| {
-            let (rest, under) = (at_rest(&drawn, number), under_the_pointer(&drawn, number));
+            let (rest, under) = (drawn.at_rest(number), drawn.under_the_pointer(number));
             (hover.element.place.width, rest.width, under.width)
         });
     assert_eq!(
@@ -167,8 +160,8 @@ fn the_pointer_stands_at_the_middle_of_the_element() {
         "<style>a { display: block; position: relative; width: 200px; height: 40px } .fifth { position: absolute; left: 80px; top: 0; width: 40px; height: 40px } .fifth:hover { background: rgb(255, 0, 0) }</style><a href=/x><span class=fifth></span></a><p>Words</p>",
     )
     .drawn("hovers-middle");
-    assert_eq!(under_the_pointer(&drawn, 0).at(100, 20), RED);
-    assert_ne!(at_rest(&drawn, 0).at(100, 20), RED);
+    assert_eq!(drawn.under_the_pointer(0).at(100, 20), RED);
+    assert_ne!(drawn.at_rest(0).at(100, 20), RED);
 }
 
 #[test]
@@ -177,7 +170,7 @@ fn a_color_that_changes_over_300_ms_is_taken_at_its_end() {
         "<style>a { display: block; width: 100px; height: 40px; background: rgb(0, 0, 0); transition: background-color 300ms linear } a:hover { background: rgb(0, 0, 255) }</style><a href=/x></a>",
     )
     .drawn("hovers-transition");
-    assert_eq!(under_the_pointer(&drawn, 0).at(50, 20), BLUE);
+    assert_eq!(drawn.under_the_pointer(0).at(50, 20), BLUE);
 }
 
 #[test]
@@ -195,7 +188,7 @@ fn a_picture_that_the_pointer_loads_is_waited_for() {
     }
     });
     let drawn = Drawing::of(app).drawn("hovers-late-picture");
-    assert_eq!(under_the_pointer(&drawn, 0).at(50, 20), GREEN);
+    assert_eq!(drawn.under_the_pointer(0).at(50, 20), GREEN);
 }
 
 #[test]
@@ -203,7 +196,7 @@ fn an_animation_without_end_under_the_pointer_is_taken_the_same_at_each_run() {
     let body = "<style>@keyframes turn { to { transform: rotate(360deg) } } a { display: inline-block; margin: 40px; width: 100px; height: 20px; background: linear-gradient(90deg, rgb(255, 0, 0), rgb(0, 0, 255)) } a:hover { animation: turn 700ms linear infinite }</style><a href=/x></a>";
     let pictures = ["hovers-turning-first", "hovers-turning-second"].map(|name| {
         let drawn = Drawing::of_body(body).drawn(name);
-        under_the_pointer(&drawn, 0)
+        drawn.under_the_pointer(0)
     });
     assert_eq!(pictures[0], pictures[1]);
 }
@@ -231,7 +224,7 @@ fn a_layer_that_goes_with_the_pointer_stands_in_its_own_hover_alone() {
     .drawn("hovers-layers");
     assert_eq!(drawn.texts(), ["One", "Two", "Three"]);
     for (hover, own) in [RED, GREEN, BLUE].into_iter().enumerate() {
-        let picture = under_the_pointer(&drawn, hover);
+        let picture = drawn.under_the_pointer(hover);
         assert_eq!(picture.at(50, 250), own, "{hover}");
     }
 }
@@ -264,4 +257,176 @@ fn a_link_whose_middle_shows_its_own_text_is_hovered() {
     )
     .drawn("hovers-own-text");
     assert_eq!(drawn.texts(), ["More"]);
+}
+
+#[test]
+fn each_style_that_the_materials_tell_makes_another_kind() {
+    let differing = [
+        "background-color: rgb(250, 250, 250)",
+        "background-image: linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))",
+        "border: 1px solid rgb(0, 0, 0)",
+        "border-radius: 4px",
+        "box-shadow: rgb(0, 0, 0) 1px 1px",
+        "opacity: 0.5",
+        "transform: translateX(1px)",
+        "visibility: hidden",
+        "color: rgb(0, 0, 255)",
+        "font-family: serif",
+        "font-size: 12px",
+        "font-style: italic",
+        "font-weight: 700",
+        "letter-spacing: 1px",
+        "line-height: 30px",
+        "list-style-type: square",
+        "text-align: right",
+        "text-decoration-line: line-through",
+        "text-transform: uppercase",
+        "white-space: nowrap",
+        "align-items: center",
+        "column-gap: 4px",
+        "display: inline-flex",
+        "flex-direction: column",
+        "flex-wrap: wrap",
+        "grid-template-columns: 10px",
+        "justify-content: center",
+        "margin: 2px",
+        "overflow-x: hidden",
+        "padding: 2px",
+        "position: relative",
+        "row-gap: 4px",
+    ];
+    let links = differing.iter().enumerate().map(|(number, style)| {
+        format!("<div class=row><a href=/{number} style='{style}'><span>{number}</span></a></div>")
+    });
+    let body = format!(
+        "<style>.row {{ height: 26px }} a {{ display: inline-block; box-sizing: border-box; width: 60px; height: 24px; vertical-align: top }} span {{ display: block; height: 24px; visibility: visible }}</style><div class=row><a href=/first><span>first</span></a></div>{}",
+        links.collect::<String>()
+    );
+    let drawn = Drawing::of_body(&body).drawn("hovers-each-style");
+    let mut expected = vec!["first".to_string()];
+    expected.extend((0..differing.len()).map(|number| number.to_string()));
+    assert_eq!(drawn.texts(), expected);
+}
+
+const LAYER_BESIDE_A_BUTTON: &str = "<style>button { all: unset; display: block; width: 80px; height: 30px } #layer { display: none; width: 100px; height: 40px; background: rgb(0, 0, 255) } .room { height: 200px }</style><button id=opens>Go</button><div id=layer></div><div class=room></div>";
+
+fn layer_under_the_pointer(name: &str, script: &str) -> bool {
+    let drawn = Drawing::of_body(&format!("{LAYER_BESIDE_A_BUTTON}<script>{script}</script>"))
+        .drawn_without_other_runs(name);
+    assert_eq!(drawn.texts(), ["Go"]);
+    drawn.under_the_pointer(0).at(50, 50) == BLUE
+}
+
+#[test]
+fn a_layer_that_a_script_draws_in_the_next_frame_is_taken() {
+    let shown = layer_under_the_pointer(
+        "hovers-next-frame",
+        "opens.addEventListener('pointerenter', () => requestAnimationFrame(() => { layer.style.display = 'block' })); opens.addEventListener('pointerleave', () => { layer.style.display = 'none' })",
+    );
+    assert!(shown);
+}
+
+#[test]
+fn a_layer_that_a_timer_draws_is_not_waited_for() {
+    let shown = layer_under_the_pointer(
+        "hovers-timer",
+        "let timer; opens.addEventListener('pointerenter', () => { timer = setTimeout(() => { layer.style.display = 'block' }, 1000) }); opens.addEventListener('pointerleave', () => { clearTimeout(timer); layer.style.display = 'none' })",
+    );
+    assert!(!shown);
+}
+
+fn app_with_a_request_that_does_not_end(body: String) -> App {
+    App::that_answers(move |asked| match asked.path() {
+        "/never" => Answer::text("").after(60_000),
+        _ => Answer::page(&body),
+    })
+}
+
+const LINK_OF_ANOTHER_COLOR: &str = "<style>a { display: block; width: 100px; height: 40px; background: rgb(0, 0, 0) } a:hover { background: rgb(255, 0, 0) }</style><a href=/x id=link></a><p>Words</p>";
+
+#[test]
+fn a_request_that_the_hover_begins_and_that_does_not_end_is_waited_for_five_seconds() {
+    let body = format!(
+        "{LINK_OF_ANOTHER_COLOR}<script>link.addEventListener('mouseenter', () => fetch('/never'))</script>"
+    );
+    let app = app_with_a_request_that_does_not_end(body);
+    let begun = Instant::now();
+    let drawn = Drawing::of(app).drawn("hovers-request-without-end");
+    let took = begun.elapsed();
+    assert_eq!(drawn.under_the_pointer(0).at(50, 20), RED);
+    assert!(
+        took >= Duration::from_secs(5) && took < Duration::from_secs(10),
+        "{took:?}"
+    );
+}
+
+#[test]
+fn a_request_that_began_before_the_hover_is_not_waited_for() {
+    let body = format!("{LINK_OF_ANOTHER_COLOR}<script>fetch('/never')</script>");
+    let app = app_with_a_request_that_does_not_end(body);
+    let begun = Instant::now();
+    let drawn = Drawing::of(app).drawn("hovers-request-before");
+    let took = begun.elapsed();
+    assert_eq!(drawn.under_the_pointer(0).at(50, 20), RED);
+    assert!(took < Duration::from_secs(9), "{took:?}");
+}
+
+#[test]
+fn a_list_that_a_script_writes_from_an_answer_is_taken() {
+    let app = App::that_answers(|asked| match asked.path() {
+        "/list" => Answer::text("One,Two").after(400),
+        _ => Answer::page(
+            "<style>button { all: unset; display: block; width: 80px; height: 30px } ul { padding: 0; list-style: none } li { width: 100px; height: 20px; background: rgb(0, 0, 255) }</style><button id=asks>Go</button><ul id=list></ul><script>asks.addEventListener('mouseenter', async () => { const answer = await fetch('/list'); const words = (await answer.text()).split(','); list.replaceChildren(...words.map((word) => Object.assign(document.createElement('li'), { textContent: word }))) }); asks.addEventListener('mouseleave', () => list.replaceChildren())</script>",
+        ),
+    });
+    let drawn = Drawing::of(app).drawn("hovers-list-from-an-answer");
+    assert_eq!(drawn.under_the_pointer(0).at(50, 40), BLUE);
+}
+
+#[test]
+fn a_color_that_a_script_leaves_names_the_next_kind_as_not_hovered() {
+    let drawn = Drawing::of_body(
+        "<style>button, a { all: unset; display: inline-block; width: 80px; height: 30px; background: rgb(0, 0, 0) } a { width: 90px }</style><button id=colored>One</button> <a href=/2>Two</a><script>colored.addEventListener('mouseenter', () => { colored.style.background = 'rgb(255, 0, 0)' })</script>",
+    )
+    .drawn("hovers-color-that-stays");
+    assert_eq!(drawn.texts(), ["One"]);
+    assert_eq!(
+        drawn.reasons(),
+        [("Two".to_string(), "page changed".to_string())]
+    );
+}
+
+#[test]
+fn a_color_that_goes_over_300_ms_leaves_the_page_at_rest() {
+    let drawn = Drawing::of_body(
+        "<style>a, button { all: unset; display: inline-block; width: 80px; height: 30px; color: rgb(0, 0, 0); transition: color 300ms linear } a:hover { color: rgb(255, 0, 0) } button { width: 90px }</style><a href=/1>One</a> <button>Two</button>",
+    )
+    .drawn("hovers-color-that-goes");
+    assert_eq!(drawn.texts(), ["One", "Two"]);
+    assert_eq!(drawn.reasons(), []);
+}
+
+#[test]
+fn a_tip_that_goes_when_its_animation_ends_leaves_the_page_at_rest() {
+    let drawn = Drawing::of_body(
+        "<style>a, button { all: unset; display: inline-block; width: 80px; height: 30px } button { width: 90px } .tip { position: fixed; top: 100px; left: 0; width: 60px; height: 20px; background: rgb(0, 0, 255) } .leaving { animation: fade 150ms forwards } @keyframes fade { to { opacity: 0 } }</style><a href=/1 id=tipped>One</a> <button>Two</button><script>let tip; tipped.addEventListener('mouseenter', () => { tip = document.createElement('div'); tip.className = 'tip'; document.body.append(tip) }); tipped.addEventListener('mouseleave', () => { const leaving = tip; setTimeout(() => { leaving.classList.add('leaving'); leaving.addEventListener('animationend', () => leaving.remove()) }) })</script>",
+    )
+    .drawn("hovers-tip-that-goes");
+    assert_eq!(drawn.texts(), ["One", "Two"]);
+    assert_eq!(drawn.reasons(), []);
+}
+
+#[test]
+fn the_kind_after_a_menu_that_stays_is_drawn_in_no_picture() {
+    let drawn = Drawing::of_body(
+        "<style>a, button { all: unset; display: inline-block; width: 80px; height: 30px } button { width: 90px } #menu { display: none; height: 40px; background: rgb(0, 0, 255) } #menu.open { display: block } button:hover::after { content: ''; position: absolute; left: 0; top: 200px; width: 100px; height: 100px; background: rgb(255, 0, 0) } .room { height: 400px }</style><a href=/1 id=opens>One</a> <button>Two</button><div id=menu></div><div class=room></div><script>opens.addEventListener('mouseenter', () => menu.classList.add('open'))</script>",
+    )
+    .drawn("hovers-after-a-menu");
+    assert_eq!(drawn.texts(), ["One"]);
+    for folder in ["pictures", "cuts"] {
+        for entry in fs::read_dir(drawn.folder.join(folder)).unwrap() {
+            let name = format!("{folder}/{}", entry.unwrap().file_name().to_str().unwrap());
+            assert!(!drawn.picture(&name).has([255, 0, 0]), "{name}");
+        }
+    }
 }

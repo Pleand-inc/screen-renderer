@@ -316,6 +316,20 @@ impl Drawn {
         let hovers = self.materials.hovers.iter();
         hovers.map(|hover| hover.element.text.clone()).collect()
     }
+
+    pub fn under_the_pointer(&self, hover: usize) -> Picture {
+        self.picture(&self.materials.hovers[hover].pictures.hover)
+    }
+
+    pub fn at_rest(&self, hover: usize) -> Picture {
+        self.picture(&self.materials.hovers[hover].pictures.rest)
+    }
+
+    pub fn reasons(&self) -> Vec<(String, String)> {
+        let not_hovered = self.materials.not_hovered.iter();
+        let named = not_hovered.map(|one| (one.text.clone(), one.reason.clone()));
+        named.collect()
+    }
 }
 
 fn picture_in(folder: &std::path::Path, name: &str) -> Picture {
@@ -349,9 +363,14 @@ impl Picture {
     }
 
     pub fn has(&self, color: [u8; 3]) -> bool {
-        self.points
-            .iter()
-            .any(|point| point[..3] == color && point[3] > 0)
+        self.count_of(color) > 0
+    }
+
+    pub fn count_of(&self, color: [u8; 3]) -> usize {
+        let points = self.points.iter();
+        points
+            .filter(|point| point[..3] == color && point[3] > 0)
+            .count()
     }
 }
 
