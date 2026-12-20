@@ -60,7 +60,7 @@
 - Each scenario of the delta has a test that draws pages written for it.
 - The scenarios that the specs hold stay and pass.
 - The two tests of a layer that a script draws in the next frame and after a timer take a lock on a file of the build alone, and each other run of the tests takes it shared. Reason: while other tests drew, the picture under the pointer came after the timer.
-- The mutants of the lines that this change touches.
+- The mutants of the lines that this change touches, with all the tests but the one that reads the commit from git: 31 caught, 3 that ran past the limit of their time, 30 that do not build, none missed.
 - The measures: the requests of the unit `2026-12-20-a-faster-hover`, run twice with the tool built from this change and twice with the tool built from `develop`, on one machine of 10 cores. Each change, hover and element not hovered that the tools tell was held against the other by its screen, its look and its element, with the bytes of the cut of each hover.
 
 | Request | `develop` | This change |
