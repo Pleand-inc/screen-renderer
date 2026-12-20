@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
@@ -91,6 +92,7 @@ pub enum Failure {
     Page(page::Failure),
     Picture(points::Failure),
     NotKept(PathBuf, io::Error),
+    Stopped(Box<dyn Any + Send>),
 }
 
 impl fmt::Display for Failure {
@@ -101,6 +103,7 @@ impl fmt::Display for Failure {
             Self::NotKept(path, cause) => {
                 write!(formatter, "`{}` cannot be written: {cause}", path.display())
             }
+            Self::Stopped(_) => formatter.write_str("a thread that reads a picture stopped"),
         }
     }
 }
@@ -755,4 +758,15 @@ fn words_that_changed(difference: &Difference) -> Option<Sides<Vec<Words>>> {
         }
     }
     Some(words)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Failure;
+
+    #[test]
+    fn a_thread_that_stopped_reading_is_told_in_words() {
+        let told = Failure::Stopped(Box::new(())).to_string();
+        assert_eq!(told, "a thread that reads a picture stopped");
+    }
 }

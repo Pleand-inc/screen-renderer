@@ -15,6 +15,7 @@ mod words;
 use std::fmt;
 use std::fs;
 use std::io;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime, SystemTimeError, UNIX_EPOCH};
@@ -176,15 +177,15 @@ fn carried_out_in<Done>(
     let unfinished = Unfinished::beside(out).map_err(Failure::Unfinished)?;
     let plan = || {
         check_the_apps(&request).map_err(Failure::Run)?;
-        let folder = Folder::made_at(unfinished.result()).map_err(Failure::Files)?;
-        let cores = thread::available_parallelism().map_or(1, usize::from);
+        let cores = thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+        let folder = Folder::made_at(unfinished.result(), cores).map_err(Failure::Files)?;
         let plan = Plan {
             program: install()?,
             engines: unfinished.folder().join("engines"),
             pictures: folder.pictures(),
             without_a_sandbox,
             patience,
-            lanes: cores.min(MOST_LANES),
+            lanes: cores.get().min(MOST_LANES),
             begun_at: milliseconds_now()?,
             request,
         };
