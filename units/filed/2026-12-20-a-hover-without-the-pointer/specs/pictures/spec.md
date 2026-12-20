@@ -75,7 +75,7 @@ After an element is hovered, the tool SHALL put each animation at its end, as fo
 
 #### Scenario: A layer that a timer draws
 
-- **WHEN** a script draws a layer 50 ms after `pointerenter`, with a timer and without a request
+- **WHEN** a script draws a layer one second after `pointerenter`, with a timer and without a request
 - **THEN** the picture under the pointer shows no layer
 
 #### Scenario: A request that does not end

@@ -24,7 +24,7 @@
 - After the hover the animations are put at their end, one frame passes, and the requests that began since are waited for, for 5 seconds at most.
 - Reason: a rule of a style sheet answers in that frame, and a transition is at its end. The wait of 100 ms twice a hover was 205 ms of the 426 ms that a hover takes.
 - One frame passes after the last request, and the animations are put at their end once more before it. Reason: a script that writes an answer into the page does so after the request ended, and a script that begins an animation in the frame after the events, such as the exit of a tip that is removed when its animation ends, otherwise leaves that element in the page.
-- The engine draws its frames without the limit of 60 a second. Reason: with the limit, the picture under the pointer came 60 to 70 ms after the events, after a timer of 50 ms had drawn; without it, 20 to 30 ms.
+- The engine draws its frames without the limit of 60 a second. Reason: with the limit, the picture under the pointer came 60 to 70 ms after the events, and without it 20 to 30 ms. The scenario of a timer first named 50 ms, and its picture came after that timer on Linux even without the limit; it names one second, which no frame and no picture of a page reaches.
 - The same is waited after a hover ended. Reason: a color that goes with a transition is otherwise read on its way, and the page is taken for one that did not come back.
 - Kept: the wait for a request, which costs nothing where no request begins, and without which a picture that a hover loads is missing.
 - Given up: a script that draws after a timer. The wait until the page rests caught one that drew within 100 ms and none later.

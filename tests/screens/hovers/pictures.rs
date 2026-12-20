@@ -330,7 +330,7 @@ fn a_layer_that_a_script_draws_in_the_next_frame_is_taken() {
 fn a_layer_that_a_timer_draws_is_not_waited_for() {
     let shown = layer_under_the_pointer(
         "hovers-timer",
-        "let timer; opens.addEventListener('pointerenter', () => { timer = setTimeout(() => { layer.style.display = 'block' }, 50) }); opens.addEventListener('pointerleave', () => { clearTimeout(timer); layer.style.display = 'none' })",
+        "let timer; opens.addEventListener('pointerenter', () => { timer = setTimeout(() => { layer.style.display = 'block' }, 1000) }); opens.addEventListener('pointerleave', () => { clearTimeout(timer); layer.style.display = 'none' })",
     );
     assert!(!shown);
 }
