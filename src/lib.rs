@@ -1,5 +1,6 @@
 mod elements;
 mod engine;
+mod hover;
 mod materials;
 mod page;
 mod place;
@@ -20,14 +21,17 @@ use std::time::{Duration, SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use engine::archive::{self, installed_engine};
 use materials::files::{self, Folder};
+use materials::hovers::{CountsOfOneBuild, RunOfOneBuild};
 use materials::{Counts, Run};
-use request::request_in;
-use run::{Plan, check_the_apps};
+use request::{Request, request_in, request_of_one_build_in};
+use run::{Comparing, HoveringAlone, Plan, check_the_apps};
 use unfinished::Unfinished;
 
 pub use engine::archive::VERSION as VERSION_OF_THE_ENGINE;
 
 const MOST_LANES: usize = 4;
+
+const NAME_OF_THE_MATERIALS: &str = "materials.json";
 
 const LONGEST_WAIT: Duration = Duration::from_mins(1);
 
@@ -42,6 +46,7 @@ pub enum Failure {
     Files(files::Failure),
     Clock(SystemTimeError),
     NothingCompared { address: String, reason: String },
+    NothingDrawn { address: String, reason: String },
 }
 
 impl fmt::Display for Failure {
@@ -64,6 +69,10 @@ impl fmt::Display for Failure {
             Self::NothingCompared { address, reason } => write!(
                 formatter,
                 "no screen could be compared, and the first of them is `{address}`: {reason}"
+            ),
+            Self::NothingDrawn { address, reason } => write!(
+                formatter,
+                "no screen could be drawn, and the first of them is `{address}`: {reason}"
             ),
         }
     }
@@ -99,6 +108,35 @@ pub struct Outcome {
     pub materials: PathBuf,
 }
 
+#[derive(Clone, Debug)]
+pub struct Hovering {
+    pub request: PathBuf,
+    pub out: PathBuf,
+    pub without_a_sandbox: bool,
+    pub longest_wait: Duration,
+}
+
+impl Hovering {
+    #[must_use]
+    pub fn of(request: PathBuf, out: PathBuf) -> Self {
+        Self {
+            request,
+            out,
+            without_a_sandbox: false,
+            longest_wait: LONGEST_WAIT,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HoverOutcome {
+    pub drawn: usize,
+    pub hovers: usize,
+    pub not_hovered: usize,
+    pub not_compared: usize,
+    pub materials: PathBuf,
+}
+
 fn check_that_it_is_free(out: &Path) -> Result<(), Failure> {
     let is_taken = match fs::read_dir(out) {
         Ok(mut entries) => entries.next().is_some(),
@@ -120,11 +158,20 @@ pub fn install() -> Result<PathBuf, Failure> {
     installed_engine().map_err(Failure::Archive)
 }
 
-pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
-    let Comparison { request, out, .. } = comparison;
-    let text = fs::read_to_string(request);
-    let text = text.map_err(|cause| Failure::NotRead(request.clone(), cause))?;
-    let request = request_in(&text).map_err(Failure::Request)?;
+fn request_read(
+    path: &Path,
+    read: impl Fn(&str) -> Result<Request, request::Failure>,
+) -> Result<Request, Failure> {
+    let text = fs::read_to_string(path);
+    let text = text.map_err(|cause| Failure::NotRead(path.to_path_buf(), cause))?;
+    read(&text).map_err(Failure::Request)
+}
+
+fn carried_out_in<Done>(
+    out: &Path,
+    (request, (without_a_sandbox, patience)): (Request, (bool, Duration)),
+    write: impl FnOnce(Plan, &Folder) -> Result<Done, Failure>,
+) -> Result<Done, Failure> {
     check_that_it_is_free(out)?;
     let unfinished = Unfinished::beside(out).map_err(Failure::Unfinished)?;
     let plan = || {
@@ -135,21 +182,18 @@ pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
             program: install()?,
             engines: unfinished.folder().join("engines"),
             pictures: folder.pictures(),
-            without_a_sandbox: comparison.without_a_sandbox,
-            patience: comparison.longest_wait,
+            without_a_sandbox,
+            patience,
             lanes: cores.min(MOST_LANES),
             begun_at: milliseconds_now()?,
             request,
         };
-        written(plan, &folder)
+        write(plan, &folder)
     };
     match plan() {
-        Ok(outcome) => {
+        Ok(done) => {
             unfinished.finish().map_err(Failure::Unfinished)?;
-            Ok(Outcome {
-                materials: out.join("materials.json"),
-                ..outcome
-            })
+            Ok(done)
         }
         Err(failure) => {
             unfinished.discard().map_err(Failure::Unfinished)?;
@@ -158,9 +202,56 @@ pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
     }
 }
 
+pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
+    let request = request_read(&comparison.request, request_in)?;
+    let settings = (comparison.without_a_sandbox, comparison.longest_wait);
+    let outcome = carried_out_in(&comparison.out, (request, settings), written)?;
+    Ok(Outcome {
+        materials: comparison.out.join(NAME_OF_THE_MATERIALS),
+        ..outcome
+    })
+}
+
+pub fn hovers(hovering: &Hovering) -> Result<HoverOutcome, Failure> {
+    let request = request_read(&hovering.request, request_of_one_build_in)?;
+    let settings = (hovering.without_a_sandbox, hovering.longest_wait);
+    let outcome = carried_out_in(&hovering.out, (request, settings), drawn)?;
+    Ok(HoverOutcome {
+        materials: hovering.out.join(NAME_OF_THE_MATERIALS),
+        ..outcome
+    })
+}
+
+fn drawn(plan: Plan, folder: &Folder) -> Result<HoverOutcome, Failure> {
+    let run = RunOfOneBuild {
+        drawn: plan.carried_out(&HoveringAlone).map_err(Failure::Run)?,
+        begun_at: plan.begun_at,
+        request: plan.request,
+    };
+    if let Some(first) = run.first_when_none_was_drawn() {
+        return Err(Failure::NothingDrawn {
+            address: first.screen.address,
+            reason: first.reason.to_string(),
+        });
+    }
+    let materials = folder.filled_with_the_hovers(run.materials(VERSION_OF_THE_ENGINE));
+    let materials = materials.map_err(Failure::Files)?;
+    let CountsOfOneBuild {
+        drawn,
+        not_compared,
+    } = run.counts();
+    Ok(HoverOutcome {
+        drawn,
+        hovers: materials.hovers.len(),
+        not_hovered: materials.not_hovered.len(),
+        not_compared,
+        materials: PathBuf::new(),
+    })
+}
+
 fn written(plan: Plan, folder: &Folder) -> Result<Outcome, Failure> {
     let run = Run {
-        compared: plan.carried_out().map_err(Failure::Run)?,
+        compared: plan.carried_out(&Comparing).map_err(Failure::Run)?,
         begun_at: plan.begun_at,
         request: plan.request,
     };

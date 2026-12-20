@@ -10,10 +10,10 @@ use std::time::Duration;
 
 use crate::support::app::{Answer, App};
 use crate::support::command::{
-    Ended, command, comparing, ended, pids_of_the_engines_of, send, started, unfinished_in,
-    wait_until,
+    Ended, command, comparing, ended, hovering, pids_of_the_engines_of, send, started,
+    unfinished_in, wait_until,
 };
-use crate::support::{Trial, folder_of, that_writes};
+use crate::support::{Drawing, Trial, folder_of, that_writes};
 
 const VERSION: &str = "159.0.8154.112";
 
@@ -305,10 +305,7 @@ fn no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_take
     assert!(looked > 1, "{looked}");
 }
 
-#[test]
-fn an_engine_that_ends_at_its_start_is_told_with_what_it_said() {
-    let folder = folder_of("no-sandbox");
-    let cache = folder.join("cache");
+fn engine_that_runs(cache: &Path, script: &str) {
     let platform = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", "aarch64") => "mac-arm64",
         ("macos", _) => "mac-x64",
@@ -319,12 +316,41 @@ fn an_engine_that_ends_at_its_start_is_told_with_what_it_said() {
         "{VERSION}-{platform}/chrome-headless-shell-{platform}/chrome-headless-shell"
     ));
     fs::create_dir_all(program.parent().unwrap()).unwrap();
-    fs::write(
-        &program,
-        "#!/bin/sh\necho 'No usable sandbox!' >&2\nexit 1\n",
-    )
-    .unwrap();
+    fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn both_calls_start_the_engine_without_its_sandbox_when_they_are_told_to() {
+    let folder = folder_of("told-no-sandbox");
+    let cache = folder.join("cache");
+    engine_that_runs(&cache, "echo \"started with $*\" >&2\nexit 1");
+    let comparison = Trial::of_bodies("<p>one</p>", "<p>two</p>").request();
+    let drawing = Drawing::of_body("<p>one</p>").request();
+    let started_without_a_sandbox = |mut command: Command| {
+        command
+            .arg("--no-sandbox")
+            .env("SCREEN_RENDERER_CACHE", &cache);
+        let ended = ended(&mut command);
+        let started = ended
+            .complained
+            .lines()
+            .find(|line| line.starts_with("started with"));
+        assert!(
+            started.is_some_and(|line| line.contains("--no-sandbox")),
+            "{}",
+            ended.complained
+        );
+    };
+    started_without_a_sandbox(comparing(&folder, &comparison));
+    started_without_a_sandbox(hovering(&folder, &drawing));
+}
+
+#[test]
+fn an_engine_that_ends_at_its_start_is_told_with_what_it_said() {
+    let folder = folder_of("no-sandbox");
+    let cache = folder.join("cache");
+    engine_that_runs(&cache, "echo 'No usable sandbox!' >&2\nexit 1");
     let trial = Trial::of_bodies("<p>one</p>", "<p>two</p>");
     let ended = ended(comparing(&folder, &trial.request()).env("SCREEN_RENDERER_CACHE", &cache));
     assert_eq!(ended.status, Some(1));

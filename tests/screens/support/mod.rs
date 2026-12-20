@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::time::Duration;
 
-use screen_renderer::{Comparison, Failure, Outcome, compare};
+use screen_renderer::{Comparison, Failure, HoverOutcome, Hovering, Outcome, compare, hovers};
 
 use crate::support::app::App;
-use crate::support::told::Told;
+use crate::support::told::{Drawn, Told};
 
 pub const WIDE: &str =
     r#"{ "name": "wide", "width": 1440, "height": 900, "touch": false, "scheme": "light" }"#;
@@ -34,6 +34,12 @@ pub fn screen(address: &str, (scene, before, after): (&str, bool, bool)) -> Stri
     format!(
         r#"{{ "address": "{address}", "scene": "{scene}", "before": {before}, "after": {after} }}"#
     )
+}
+
+pub fn hovered(screen: &str) -> String {
+    let asked = screen.replacen(" }", r#", "hover": true }"#, 1);
+    assert_ne!(asked, screen);
+    asked
 }
 
 pub fn folder_of(name: &str) -> PathBuf {
@@ -81,6 +87,13 @@ impl Trial {
         }
     }
 
+    pub fn with_hovers(self) -> Self {
+        Self {
+            screens: self.screens.iter().map(|one| hovered(one)).collect(),
+            ..self
+        }
+    }
+
     pub fn request(&self) -> String {
         format!(
             r#"{{ "before": "{}", "after": "{}", "looks": [{}], "scenes": [{}], "screens": [{}] }}"#,
@@ -109,6 +122,77 @@ impl Trial {
             .unwrap_or_else(|failure| panic!("{failure}"));
         assert_eq!(outcome.materials, folder.join("out/materials.json"));
         Told::read(folder.join("out"))
+    }
+}
+
+pub struct Drawing {
+    pub app: App,
+    pub looks: Vec<String>,
+    pub scenes: String,
+    pub screens: Vec<String>,
+}
+
+pub fn screen_of_one_build(address: &str, scene: &str) -> String {
+    format!(r#"{{ "address": "{address}", "scene": "{scene}" }}"#)
+}
+
+impl Drawing {
+    pub fn of(app: App) -> Self {
+        Self {
+            app,
+            looks: vec![WIDE.to_string()],
+            scenes: r#"{ "name": "plain", "cookies": [] }"#.to_string(),
+            screens: vec![screen_of_one_build("/", "plain")],
+        }
+    }
+
+    pub fn of_body(body: &str) -> Self {
+        Self::of(App::of_pages(&[("/", body)]))
+    }
+
+    pub fn on(self, addresses: &[&str]) -> Self {
+        let screens = addresses
+            .iter()
+            .map(|address| screen_of_one_build(address, "plain"));
+        Self {
+            screens: screens.collect(),
+            ..self
+        }
+    }
+
+    pub fn in_looks(self, looks: &[&str]) -> Self {
+        Self {
+            looks: looks.iter().map(ToString::to_string).collect(),
+            ..self
+        }
+    }
+
+    pub fn request(&self) -> String {
+        format!(
+            r#"{{ "app": "{}", "looks": [{}], "scenes": [{}], "screens": [{}] }}"#,
+            self.app.origin,
+            self.looks.join(", "),
+            self.scenes,
+            self.screens.join(", ")
+        )
+    }
+
+    pub fn tried_in(&self, folder: &Path) -> Result<HoverOutcome, Failure> {
+        let request = folder.join("request.json");
+        fs::write(&request, self.request()).unwrap();
+        hovers(&Hovering {
+            without_a_sandbox: env::var_os("SCREEN_RENDERER_WITHOUT_A_SANDBOX").is_some(),
+            ..Hovering::of(request, folder.join("out"))
+        })
+    }
+
+    pub fn drawn(&self, name: &str) -> Drawn {
+        let folder = folder_of(name);
+        let outcome = self
+            .tried_in(&folder)
+            .unwrap_or_else(|failure| panic!("{failure}"));
+        assert_eq!(outcome.materials, folder.join("out/materials.json"));
+        Drawn::read(folder.join("out"))
     }
 }
 

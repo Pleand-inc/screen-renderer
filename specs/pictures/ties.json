@@ -278,5 +278,194 @@
     "kind": "test",
     "path": "tests/screens/pictures.rs",
     "name": "ten_pages_without_a_picture_are_borne_and_eleven_end_the_run"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Three links of one kind and a button",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "the_first_of_three_links_of_one_kind_and_the_button_are_hovered"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Each element that can be pressed",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "each_element_that_can_be_pressed_is_hovered_and_no_other"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "A disabled button and an empty link",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_disabled_button_and_an_empty_link_are_not_hovered"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "What makes another kind",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_tag_a_style_a_width_and_a_height_each_make_another_kind"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Two links that differ under the pointer alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "two_links_that_differ_under_the_pointer_alone_are_one_kind"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "A kind is of one screen in one look",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_kind_is_hovered_on_each_screen_in_each_look"
+  },
+  {
+    "requirement": "The pointer is moved over each kind of element that can be pressed",
+    "scenario": "Where the pointer stands",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "the_pointer_stands_at_the_middle_of_the_element"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "A color that changes over 300 ms",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_color_that_changes_over_300_ms_is_taken_at_its_end"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "A picture that the pointer loads",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_picture_that_the_pointer_loads_is_waited_for"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "An animation without end under the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "an_animation_without_end_under_the_pointer_is_taken_the_same_at_each_run"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "A menu that stays",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_menu_that_stays_leaves_the_first_of_each_later_kind_not_hovered"
+  },
+  {
+    "requirement": "Each hover starts from the page at rest",
+    "scenario": "A layer that goes with the pointer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_layer_that_goes_with_the_pointer_stands_in_its_own_hover_alone"
+  },
+  {
+    "requirement": "An element whose middle is covered is not hovered",
+    "scenario": "A link under a layer",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_link_whose_middle_is_covered_is_not_hovered"
+  },
+  {
+    "requirement": "An element whose middle is covered is not hovered",
+    "scenario": "A link whose middle shows its own text",
+    "kind": "test",
+    "path": "tests/screens/hovers/pictures.rs",
+    "name": "a_link_whose_middle_shows_its_own_text_is_hovered"
+  },
+  {
+    "requirement": "A picture under the pointer is taken when the page rests again",
+    "scenario": "The pictures at rest of a screen with hovers",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "the_pictures_at_rest_of_each_look_show_no_pointer"
+  },
+  {
+    "requirement": "An element whose middle is covered is not hovered",
+    "scenario": "A link covered in the build before alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_link_covered_in_the_build_before_alone_is_hovered_in_neither"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "A corner that differs under the pointer alone",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_corner_that_differs_under_the_pointer_alone_is_a_change_under_the_pointer"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "A link that a longer text moved",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_link_that_a_longer_text_moved_answers_the_pointer_as_before"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "A number that the server writes anew",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_number_that_the_server_writes_anew_beside_a_link_is_no_change_under_the_pointer"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "A difference too small to be seen",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_difference_under_the_pointer_too_small_to_be_seen_is_no_change"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "A pair that leaves its kind in the build after",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_pair_that_leaves_its_kind_in_the_build_after_is_hovered_by_itself"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "Two links whose texts are swapped",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "two_links_whose_texts_are_swapped_are_paired_by_their_texts"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "Three buttons that the build after adds",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "of_three_alike_buttons_that_the_build_after_adds_one_is_drawn_and_compared_with_nothing"
+  },
+  {
+    "requirement": "What the pointer changes is compared between the two builds",
+    "scenario": "The loads of a screen whose hovers do not differ",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_screen_whose_hovers_do_not_differ_is_loaded_twice"
+  },
+  {
+    "requirement": "A difference under the pointer is told only when a second load shows it",
+    "scenario": "A layer that one load draws by chance",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_layer_that_one_load_draws_by_chance_is_no_change"
+  },
+  {
+    "requirement": "A difference under the pointer is told only when a second load shows it",
+    "scenario": "The loads of a screen with one hover that differs",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_hover_that_differs_is_hovered_alone_in_a_third_load_that_is_told"
+  },
+  {
+    "requirement": "A difference under the pointer is told only when a second load shows it",
+    "scenario": "A number under the pointer that the server writes anew",
+    "kind": "test",
+    "path": "tests/screens/hovers/compared.rs",
+    "name": "a_number_under_the_pointer_that_the_server_writes_anew_differs_at_each_load"
   }
 ]

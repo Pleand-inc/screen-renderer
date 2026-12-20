@@ -866,6 +866,36 @@ fn a_new_screen_and_one_that_is_gone_are_told_with_a_picture_for_each_look() {
 }
 
 #[test]
+fn a_new_screen_and_one_that_is_gone_are_not_counted_among_those_not_compared() {
+    let app = || {
+        App::of_pages(&[
+            ("/same", "<p>same</p>"),
+            ("/new", "<p>new</p>"),
+            ("/gone", "<p>gone</p>"),
+        ])
+    };
+    let mut trial = Trial::of(app(), app());
+    trial.screens = vec![
+        screen("/same", ("plain", true, true)),
+        screen("/new", ("plain", false, true)),
+        screen("/gone", ("plain", true, false)),
+    ];
+    let folder = folder_of("counted-alone");
+    let outcome = trial
+        .tried_in(&folder)
+        .unwrap_or_else(|failure| panic!("{failure}"));
+    assert_eq!(
+        (
+            outcome.compared,
+            outcome.new,
+            outcome.gone,
+            outcome.not_compared
+        ),
+        (1, 1, 1, 0)
+    );
+}
+
+#[test]
 fn new_screens_that_look_the_same_in_each_look_stand_there_once() {
     let narrow = |word: &str| {
         format!(

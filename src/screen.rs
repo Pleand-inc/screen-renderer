@@ -10,6 +10,8 @@ use serde::Serialize;
 use crate::elements::{
     Difference, Element, Kind, Sides, Value, differences_between, what_does_not_fit_in,
 };
+use crate::hover::HoversOfAScreen;
+use crate::hover::compared::Pointed;
 use crate::page::{self, Camera, Facts, Page, Taken, Visit, Words};
 use crate::place::Place;
 use crate::points::{
@@ -29,7 +31,7 @@ pub enum Build {
     After,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Builds {
     Before,
@@ -45,7 +47,7 @@ impl Builds {
         }
     }
 
-    fn where_it_holds(before: bool, after: bool) -> Option<Self> {
+    pub fn where_it_holds(before: bool, after: bool) -> Option<Self> {
         match (before, after) {
             (true, true) => Some(Self::Both),
             (true, false) => Some(Self::Before),
@@ -110,7 +112,14 @@ pub struct Fault {
 }
 
 impl Build {
-    fn page_fault(self) -> impl Fn(page::Failure) -> Fault {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Before => "before",
+            Self::After => "after",
+        }
+    }
+
+    pub fn page_fault(self) -> impl Fn(page::Failure) -> Fault {
         move |cause| Fault {
             build: self,
             failure: Failure::Page(cause),
@@ -160,6 +169,24 @@ pub struct Compared {
     pub number: usize,
     pub facts: Sides<Option<Facts>>,
     pub looks: Vec<Seen>,
+    pub hovers: HoversOfAScreen,
+    pub pointed: Vec<Pointed>,
+}
+
+impl Compared {
+    pub fn at_rest((number, facts): (usize, Sides<Option<Facts>>), looks: Vec<Seen>) -> Self {
+        Self {
+            number,
+            facts,
+            looks,
+            hovers: HoversOfAScreen {
+                number,
+                facts: None,
+                looks: Vec::new(),
+            },
+            pointed: Vec::new(),
+        }
+    }
 }
 
 pub struct Studio {
@@ -182,11 +209,7 @@ struct Opened {
 }
 
 pub fn name_of_a_picture((number, look): (usize, usize), build: Build) -> String {
-    let build = match build {
-        Build::Before => "before",
-        Build::After => "after",
-    };
-    format!("{}-{}-{build}.png", number + 1, look + 1)
+    format!("{}-{}-{}.png", number + 1, look + 1, build.name())
 }
 
 fn unfit_in_both(before: &Opened, after: &Opened) -> Option<Unfit> {
@@ -213,14 +236,35 @@ fn those_that_meet(parts: Vec<Place>, others: &[Place]) -> Vec<Place> {
 
 impl Studio {
     pub fn compare(&mut self, job: &Job) -> Result<Compared, Fault> {
-        match (job.screen.before, job.screen.after) {
+        let mut compared = match (job.screen.before, job.screen.after) {
             (true, true) => self.compare_both(job),
             (true, false) => self.take_alone(job, Build::Before),
             (false, true | false) => self.take_alone(job, Build::After),
+        }?;
+        let is_whole = compared
+            .looks
+            .iter()
+            .any(|seen| !matches!(seen, Seen::Unfit(_)));
+        if !job.screen.hover.0 || !is_whole {
+            return Ok(compared);
         }
+        match (job.screen.before, job.screen.after) {
+            (true, true) => {
+                let under = self.hovers_compared(job)?;
+                compared.hovers.facts.clone_from(&compared.facts.after);
+                compared.hovers.looks = under.looks;
+                compared.pointed = under.pointed;
+            }
+            (false, true) => {
+                compared.hovers = self.hovers_alone(job, Build::After)?;
+                compared.hovers.name_the_build(Builds::After);
+            }
+            (true | false, false) => {}
+        }
+        Ok(compared)
     }
 
-    fn visit(&self, job: &Job, build: Build) -> Visit {
+    pub fn visit(&self, job: &Job, build: Build) -> Visit {
         let origin = match build {
             Build::Before => &self.origins.before,
             Build::After => &self.origins.after,
@@ -233,11 +277,7 @@ impl Studio {
     }
 
     fn take_alone(&mut self, job: &Job, build: Build) -> Result<Compared, Fault> {
-        let mut compared = Compared {
-            number: job.number,
-            facts: Sides::default(),
-            looks: Vec::new(),
-        };
+        let mut compared = Compared::at_rest((job.number, Sides::default()), Vec::new());
         for look in 0..self.looks.len() {
             let (seen, facts) = self.take_one_alone((job, look), build)?;
             compared.looks.push(seen);
@@ -296,12 +336,12 @@ impl Studio {
         Ok((seen, Some(facts)))
     }
 
-    fn keep(&self, name: &str, bytes: &[u8]) -> Result<(), Failure> {
+    pub fn keep(&self, name: &str, bytes: &[u8]) -> Result<(), Failure> {
         let path = self.pictures.join(name);
         fs::write(&path, bytes).map_err(|cause| Failure::NotKept(path, cause))
     }
 
-    fn open(
+    pub fn open(
         &mut self,
         (job, look): (&Job, usize),
         build: Build,
@@ -322,7 +362,7 @@ impl Studio {
         Ok(Ok(page))
     }
 
-    fn close(&mut self, page: Page, build: Build) -> Result<(), Fault> {
+    pub fn close(&mut self, page: Page, build: Build) -> Result<(), Fault> {
         self.camera.close(page).map_err(build.page_fault())
     }
 
@@ -432,11 +472,7 @@ impl Studio {
                 looks.extend(self.looks.iter().map(|_| Seen::Unfit(unfit.clone())));
             }
         }
-        Ok(Compared {
-            number: job.number,
-            facts,
-            looks,
-        })
+        Ok(Compared::at_rest((job.number, facts), looks))
     }
 
     fn compare_the_first(

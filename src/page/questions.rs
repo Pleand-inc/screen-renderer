@@ -20,6 +20,8 @@ pub struct Context {
 pub struct NewTarget {
     pub url: String,
     pub browser_context_id: String,
+    pub left: u32,
+    pub top: u32,
 }
 
 #[derive(Deserialize)]
@@ -162,4 +164,12 @@ pub struct Capture {
 #[derive(Deserialize)]
 pub struct Shot {
     pub data: String,
+}
+
+#[derive(Serialize)]
+pub struct MouseMoved {
+    #[serde(rename = "type")]
+    pub event: String,
+    pub x: f64,
+    pub y: f64,
 }

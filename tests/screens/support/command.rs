@@ -29,15 +29,18 @@ pub fn command(words: &[&str]) -> Command {
 }
 
 pub fn comparing(folder: &Path, request: &str) -> Command {
+    calling("compare", (folder, request))
+}
+
+pub fn hovering(folder: &Path, request: &str) -> Command {
+    calling("hovers", (folder, request))
+}
+
+fn calling(call: &str, (folder, request): (&Path, &str)) -> Command {
     let path = folder.join("request.json");
     fs::write(&path, request).unwrap();
     let out = folder.join("out");
-    let mut command = command(&[
-        "compare",
-        path.to_str().unwrap(),
-        "--out",
-        out.to_str().unwrap(),
-    ]);
+    let mut command = command(&[call, path.to_str().unwrap(), "--out", out.to_str().unwrap()]);
     if std::env::var_os("SCREEN_RENDERER_WITHOUT_A_SANDBOX").is_some() {
         command.arg("--no-sandbox");
     }

@@ -332,6 +332,8 @@ fn a_wrong_call_ends_with_2_and_prints_how_it_is_called() {
         &["compare", "request.json", "--out"],
         &["compare", "request.json", "--out", "out", "--fast"],
         &["compare", "request.json", "other.json", "--out", "out"],
+        &["hovers", "request.json"],
+        &["hovers", "request.json", "--out", "out", "--fast"],
         &["install", "now"],
         &["--version", "now"],
         &["draw"],
