@@ -21,6 +21,7 @@
 - The writer keeps each picture that it read, and writes the cuts and pictures of a run on as many threads as the machine has cores.
 - Reason: 48.8 s of 75.6 s of `hovers` and 38.5 s of 174.3 s of `compare` went to reading and encoding the same pictures again. In the copy the writer took 5.3 s and 5.6 s.
 - The numbers of the hovers and of the changes, and the names of the files, are set before the batch, from the order of the request. Reason: a batch on threads ends in another order at each run.
+- The work is split by the picture at rest of the hovers, and by the two pictures of the changes, and each thread takes every n-th of them in the order of their names. Reason: a thread then reads no picture that another thread writes, and no thread waits for a value that another holds; the rules of the code refuse a lock and a counter that threads share.
 
 ### A picture with the bytes of the picture at rest is not read
 
@@ -29,13 +30,15 @@
 
 ### The picture under the pointer is read apart from the lane
 
-- The lane hands the picture under the pointer to another thread and goes on with the next element. It waits for the points of a look when the look ends, and in `compare` before the pairs are compared.
+- The lane hands the picture under the pointer to another thread and goes on with the next element. It waits for the points of a look when the look ends, and in `compare` before the pairs are compared. The third load of `compare` reads its pictures the same way.
 - Reason: the next hover needs only whether the page came back to rest.
+- A thread that reads or writes pictures and stops ends the run with a failure that says so. Reason: only a fault of the tool stops such a thread, and the next screen would meet it again.
 
 ### The points are compared without copies
 
-- `what_differs_in` and `squares_that_differ` read the two pictures in place.
+- `what_differs_in` and `squares_that_differ` read the two pictures in place. `what_differs_in` passes over a row whose points are the same in both pictures.
 - Reason: 64 ms a hover went to 3 ms, and 141 ms a pair to 16 ms.
+- The picture at rest is still copied into each pair of `compare`. Reason: sharing it needs a value with two owners, which the rules of the code refuse, and it saved 0.3 s of 174 s in the copy.
 
 ### The lanes stay at 4
 
@@ -50,7 +53,14 @@
 
 - The scenario of the delta: a test that runs a request twice and holds the two folders against each other.
 - The scenarios that the specs hold stay as they are and pass.
-- The measures: the requests of the facts of this work, with the times and the hashes of the files against the tool before this change.
+- The mutants of the lines that this change touches, with all the tests but the one that reads the commit from git: 41 caught, 50 that do not build, 1 missed. The missed one is `||` to `&&` where a further load is asked for (`src/hover/compared.rs`), which the design of the unit `2026-12-20-the-hover-of-a-screen` keeps for its reason.
+- The measures: the requests of the facts of this work, run twice with the tool built from this change and twice with the tool built from `develop`, on one machine of 10 cores. In each run `materials.json`, apart from the time of the run, and each file of pictures and cuts were the same as those of `develop`.
+
+| Request | `develop` | This change |
+| --- | --- | --- |
+| `hovers`, 46 screens, 139 hovers | 75.9 s, 75.4 s | 30.0 s, 29.3 s |
+| `compare` with the hover, 46 screens | 176.9 s, 176.9 s | 108.6 s, 109.1 s |
+| `compare` without the hover | 26.6 s, 26.7 s | 23.0 s, 22.7 s |
 
 ## Scenario review
 
