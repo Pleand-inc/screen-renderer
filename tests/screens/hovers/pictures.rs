@@ -407,6 +407,16 @@ fn a_color_that_goes_over_300_ms_leaves_the_page_at_rest() {
 }
 
 #[test]
+fn a_tip_that_goes_when_its_animation_ends_leaves_the_page_at_rest() {
+    let drawn = Drawing::of_body(
+        "<style>a, button { all: unset; display: inline-block; width: 80px; height: 30px } button { width: 90px } .tip { position: fixed; top: 100px; left: 0; width: 60px; height: 20px; background: rgb(0, 0, 255) } .leaving { animation: fade 150ms forwards } @keyframes fade { to { opacity: 0 } }</style><a href=/1 id=tipped>One</a> <button>Two</button><script>let tip; tipped.addEventListener('mouseenter', () => { tip = document.createElement('div'); tip.className = 'tip'; document.body.append(tip) }); tipped.addEventListener('mouseleave', () => { const leaving = tip; setTimeout(() => { leaving.classList.add('leaving'); leaving.addEventListener('animationend', () => leaving.remove()) }) })</script>",
+    )
+    .drawn("hovers-tip-that-goes");
+    assert_eq!(drawn.texts(), ["One", "Two"]);
+    assert_eq!(drawn.reasons(), []);
+}
+
+#[test]
 fn the_kind_after_a_menu_that_stays_is_drawn_in_no_picture() {
     let drawn = Drawing::of_body(
         "<style>a, button { all: unset; display: inline-block; width: 80px; height: 30px } button { width: 90px } #menu { display: none; height: 40px; background: rgb(0, 0, 255) } #menu.open { display: block } button:hover::after { content: ''; position: absolute; left: 0; top: 200px; width: 100px; height: 100px; background: rgb(255, 0, 0) } .room { height: 400px }</style><a href=/1 id=opens>One</a> <button>Two</button><div id=menu></div><div class=room></div><script>opens.addEventListener('mouseenter', () => menu.classList.add('open'))</script>",

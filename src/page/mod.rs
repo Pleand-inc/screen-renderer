@@ -513,7 +513,7 @@ impl Camera {
         let limit = Instant::now() + LONGEST_UNREST;
         self.evaluated::<bool>(page, call)?;
         self.wait_for_the_requests(page, (open, limit))?;
-        self.evaluated::<bool>(page, "frame()").map(|_| ())
+        self.evaluated::<bool>(page, "settle()").map(|_| ())
     }
 
     pub fn changes_under(&mut self, page: &Page, pressable: usize) -> Result<Vec<Change>, Failure> {

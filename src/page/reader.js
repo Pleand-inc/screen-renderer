@@ -569,7 +569,7 @@
     chainToHover,
     enter,
     leave,
-    frame,
+    settle,
     holdTheRest,
     changesUnder,
     differsFromTheRest,
