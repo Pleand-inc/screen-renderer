@@ -35,6 +35,12 @@ jobs:
         run: node code-checks/scripts/find-comments.ts
       - name: Fail when a workflow runs on another runner or saves a cache that no push starts
         run: node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04
+      - name: Fail when the lint finds something in the scripts
+        run: PATH="$PWD/code-checks/node_modules/.bin:$PATH" oxlint --deny-warnings
+      - name: Fail when a script has another format
+        run: PATH="$PWD/code-checks/node_modules/.bin:$PATH" oxfmt --check
+      - name: Fail when a script does not fit its types
+        run: PATH="$PWD/code-checks/node_modules/.bin:$PATH" tsrs -p tsconfig.json
       - name: Fail when the code has another format
         run: cargo fmt --check
       - name: Build with the versions of the lock file

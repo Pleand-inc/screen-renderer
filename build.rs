@@ -1,6 +1,40 @@
+#[path = "build/without_types.rs"]
+mod without_types;
+
 use std::env;
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+
+const SCRIPTS: [(&str, &str); 3] = [
+    ("src/page", "reader"),
+    ("src/page", "same_for_both_builds"),
+    ("tests/screens", "what-appears"),
+];
+
+enum Failure {
+    NoFolder(env::VarError),
+    NotRead(PathBuf, io::Error),
+    Refused(PathBuf, without_types::Failure),
+    NotWritten(PathBuf, io::Error),
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoFolder(cause) => write!(formatter, "cargo named no folder: {cause}"),
+            Self::NotRead(path, cause) => {
+                write!(formatter, "{} was not read: {cause}", path.display())
+            }
+            Self::Refused(path, cause) => write!(formatter, "{} {cause}", path.display()),
+            Self::NotWritten(path, cause) => {
+                write!(formatter, "{} was not written: {cause}", path.display())
+            }
+        }
+    }
+}
 
 fn git(folder: &str, arguments: &[&str]) -> Option<String> {
     let output = Command::new("git")
@@ -23,7 +57,47 @@ fn git(folder: &str, arguments: &[&str]) -> Option<String> {
     }
 }
 
-fn main() {
+fn write_the_scripts() -> Result<(), Failure> {
+    println!("cargo:rerun-if-changed=build/without_types.rs");
+    let built = PathBuf::from(env::var("OUT_DIR").map_err(Failure::NoFolder)?);
+    for (folder, name) in SCRIPTS {
+        let source = Path::new(folder).join(format!("{name}.ts"));
+        println!("cargo:rerun-if-changed={}", source.display());
+        let text = match fs::read_to_string(&source) {
+            Ok(text) => text,
+            Err(cause) => return Err(Failure::NotRead(source, cause)),
+        };
+        let script = match without_types::without_types(&text) {
+            Ok(script) => script,
+            Err(cause) => return Err(Failure::Refused(source, cause)),
+        };
+        let written = built.join(format!("{name}.js"));
+        if let Err(cause) = fs::write(&written, script) {
+            return Err(Failure::NotWritten(written, cause));
+        }
+    }
+    Ok(())
+}
+
+fn tell_the_path_of_this_program() {
+    if let Ok(program) = env::current_exe() {
+        println!("cargo:rustc-env=BUILD_SCRIPT={}", program.display());
+    }
+}
+
+fn main() -> ExitCode {
+    tell_the_commit();
+    tell_the_path_of_this_program();
+    match write_the_scripts() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(failure) => {
+            eprintln!("{failure}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn tell_the_commit() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=SCREEN_RENDERER_COMMIT");
     let folder = env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".to_string());
