@@ -81,8 +81,32 @@ The measures of this design were made on 2026-12-21 on one machine of 10 cores w
 ## How it is tested
 
 - Each scenario of the deltas has a test that draws pages written for it.
-- The scenarios that the specs hold stay and pass. The page of the scenario "A picture that is late" is late by a loop on the clock of the page, which does not go on inside a task while the time is held; its page is made late in another way.
-- The build runs the comparison of the trial with the tool built from this change and with the tool at the base of the unit, each with a line for each screen and look that names its verdict, and holds the lines against each other. It gives the time of both.
+- The scenarios that the specs hold stay and pass. The page of the scenario "A picture that is late" was late by a loop on the clock of the page, which does not go on inside a task while the time is held; it is now late by a request that holds the script and is answered after 5.5 s.
+- With the limit of the frame rate back, a page whose time was held while another page of the engine loaded gave no picture. The engine is started with `--run-all-compositor-stages-before-draw`, with which it gives one. On the sample with `--disable-frame-rate-limit` in its place, more than 10 pages gave no picture and the run stopped.
+- The clock of a page is the instant at which the run began and the whole milliseconds since the load, so that two runs read the same number.
+- The limit of 5 s is counted from the grant at the load or at the change, and a grant ends no earlier than 250 ms after it was made.
+- Mutation of the lines that this change touches, with all the tests but the one that reads the commit from git, and a limit of 150 s a mutant: 75 caught, 63 that do not build, 4 past the limit, none missed. The four stop the grant or the holding of the time, and the tests then wait past the limit.
+- The comparison of the trial, on one machine of 10 cores with nothing else running, with the change that every screen shows: 129 screens in three looks, with the tool built from this change, whose request names the height 768 and `"grows": 512` for each look, and with the tool at the base of the unit, whose request names 16,384. Each wrote a line for each screen and look with its verdict.
+
+  | Run | Screens | Tool at the base | This change | Second run of this change |
+  | --- | --- | --- | --- | --- |
+  | First app | 83 | 299.0 s | 72.3 s | 74.1 s |
+  | Second app | 46 | 106.2 s | 17.3 s | 17.4 s |
+
+- Of the 387 lines of a screen and a look, the two tools tell 385 alike. Of the other two, one a verdict at rest and one the elements that a panel covers, the tool at the base tells each as this change does when the screen is run alone; its run of the sample told them otherwise.
+- The two runs of this change tell each line alike, and each picture and each cut is the same file. The materials of the first app differ in one style: the margin of a list inside a closed menu, which no picture shows, is read as 0 or as 319 pixels in other screens from run to run. Six of those screens alone, three runs each, read no difference. Why the reading changes was not found.
+- The whole run of 1,023 screens through the caller, once, with the tool built from this change:
+
+  | Step | Time |
+  | --- | --- |
+  | Builds and servers | 22.0 s |
+  | Walk of the screens | 11.5 s |
+  | Tool, first app, 659 screens | 655.4 s |
+  | Tool, second app, 364 screens | 104.7 s |
+  | Whole | 794.1 s |
+
+- It tells what the run at the base tells but the number of changes in the first app: 124 against 61 (34, 47 and 43 in the three looks against 18, 20 and 23), as the trial found. In both, every screen is compared, no change is a hover, 375 and 49 entries are not hovered, and the second app has 372 changes.
+- The whole run takes more than 600 s. The split of the time of the tool, on the sample of the first app (80.6 s as built): without hovers 54.7 s; with the looks 16,384 high and no growth 156.1 s; one look alone 59.0 s at 1440, 43.6 s at 768 and 19.8 s at 360, which has no pointer. A run without hovers of the first app would take about 445 s by that share, and the whole about 585 s; that is an estimate from the sample, not a run.
 
 ## Scenario review
 
