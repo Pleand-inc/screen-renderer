@@ -89,7 +89,7 @@ Cost: `cargo test` now needs the packages of `code-checks` installed, which the 
 
 - A finding is fixed in code that the engine runs in every page. The tests with the engine, which draw pages written for each scenario of `pictures` and `materials`, are the check that the scripts do what they did.
 - The code generator writes the text again. A difference between what it writes and the source in meaning would show in the same tests.
-- The first build of CI and of an install is longer by the build of about 90 crates.
+- The first build of CI and of an install is longer by the build of about 100 crates.
 
 ## How it is tested
 
