@@ -7,9 +7,9 @@ use std::thread::{self, ScopedJoinHandle};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::names_of_the_styles;
-use crate::page::{self, Camera, Facts, Page, Taken};
+use crate::page::{self, Camera, Facts, Hovered, Page, Taken};
 use crate::place::Place;
-use crate::points::{self, Picture, Size, look_of, squares_that_differ, what_differs_in};
+use crate::points::{self, Picture, Size, look_of, what_differs_in};
 use crate::request::Look;
 use crate::screen::{self, Build, Builds, Fault, Job, Reason as Unfitting, Studio, Unfit};
 
@@ -41,11 +41,27 @@ impl Pressable {
     }
 }
 
+const PAINTED_UNDER_THE_POINTER: [&str; 8] = [
+    "outline",
+    "text-decoration",
+    "text-shadow",
+    "fill",
+    "stroke",
+    "filter",
+    "backdrop-filter",
+    "clip-path",
+];
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Middle {
-    pub x: f64,
-    pub y: f64,
     pub is_covered: bool,
+}
+
+#[derive(Debug, Deserialize, Eq, PartialEq)]
+pub struct Change {
+    tag: String,
+    part: String,
+    values: Vec<(String, Option<String>, Option<String>)>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -261,38 +277,59 @@ fn read(taken: &Taken) -> Result<Picture, Failure> {
     Picture::read(&taken.bytes).map_err(Failure::Picture)
 }
 
-pub fn page_at_rest(camera: &mut Camera, (page, look): (&Page, &Look)) -> Result<Rest, Failure> {
-    camera.point_off_the_page(page).map_err(Failure::Page)?;
-    camera.rest(page).map_err(Failure::Page)?;
+pub fn names_of_the_read_values() -> Vec<String> {
+    let painted = PAINTED_UNDER_THE_POINTER.map(str::to_string);
+    [names_of_the_styles(), painted.to_vec()].concat()
+}
+
+pub fn page_at_rest(
+    camera: &mut Camera,
+    (page, look): (&Page, &Look),
+    too_high: bool,
+) -> Result<Rest, Failure> {
     let taken = camera.picture(page, look).map_err(Failure::Page)?;
+    let taken = Taken {
+        is_too_high: taken.is_too_high || too_high,
+        ..taken
+    };
+    let picture = read(&taken)?;
+    rest_of_a_picture(camera, page, (taken, picture))
+}
+
+pub fn rest_of_a_picture(
+    camera: &mut Camera,
+    page: &Page,
+    (taken, picture): (Taken, Picture),
+) -> Result<Rest, Failure> {
+    let pressable = camera.pressable(page).map_err(Failure::Page)?;
+    let names = names_of_the_read_values();
+    camera.hold_the_rest(page, &names).map_err(Failure::Page)?;
     Ok(Rest {
-        picture: read(&taken)?,
         taken,
-        pressable: camera.pressable(page).map_err(Failure::Page)?,
+        picture,
+        pressable,
     })
 }
 
-fn has_changed(rest: &Rest, left: &Taken) -> Result<bool, Failure> {
-    if left.bytes == rest.taken.bytes {
-        return Ok(false);
-    }
-    Ok(!squares_that_differ(&rest.picture, &read(left)?).is_empty())
+pub fn left_changed(
+    camera: &mut Camera,
+    (page, hovered): (&Page, Hovered),
+) -> Result<bool, Failure> {
+    camera
+        .end_the_hover(page, &hovered)
+        .map_err(Failure::Page)?;
+    camera.differs_from_the_rest(page).map_err(Failure::Page)
 }
 
 pub fn under_the_pointer(
     camera: &mut Camera,
     (page, look): (&Page, &Look),
-    (rest, pressable, middle): (&Rest, usize, Middle),
+    (rest, pressable): (&Rest, usize),
 ) -> Result<(Unread, bool), Failure> {
-    camera
-        .point_at(page, (middle.x, middle.y))
-        .map_err(Failure::Page)?;
-    camera.rest(page).map_err(Failure::Page)?;
+    let hovered = camera.hover(page, pressable).map_err(Failure::Page)?;
     let taken = camera.picture(page, look).map_err(Failure::Page)?;
     let styles = camera.styles_of(page, pressable).map_err(Failure::Page)?;
-    camera.point_off_the_page(page).map_err(Failure::Page)?;
-    camera.rest(page).map_err(Failure::Page)?;
-    let left = camera.picture(page, look).map_err(Failure::Page)?;
+    let left_changed = left_changed(camera, (page, hovered))?;
     let at_rest = rest
         .pressable
         .get(pressable)
@@ -302,7 +339,7 @@ pub fn under_the_pointer(
         values: values_between(at_rest.unwrap_or_default(), &styles),
         taken,
     };
-    Ok((unread, has_changed(rest, &left)?))
+    Ok((unread, left_changed))
 }
 
 impl Unread {
@@ -344,7 +381,7 @@ pub fn hover_one(
     if middle.is_covered {
         return Ok(Err(Reason::Covered));
     }
-    under_the_pointer(camera, shown, (rest, pressable, middle)).map(Ok)
+    under_the_pointer(camera, shown, (rest, pressable)).map(Ok)
 }
 
 pub fn hover_each(
@@ -476,10 +513,11 @@ impl Studio {
             }
             None => return self.opened_for((job, look), build),
         };
+        let height = self.height_in(look);
         if held.opened_in != look
             && let Some(dressed) = self.looks.get(look)
         {
-            let dressing = self.camera.dress(&held.page, dressed);
+            let dressing = self.camera.dress(&held.page, (dressed, height));
             dressing.map_err(build.page_fault())?;
         }
         Ok(Ok(held))
@@ -501,7 +539,9 @@ impl Studio {
             build,
             failure: failure.into(),
         };
-        let rest = page_at_rest(&mut self.camera, (page, look)).map_err(fault)?;
+        let too_high = self.rested(&[(build, page)], of.1)?;
+        let too_high = too_high.first().copied().unwrap_or_default();
+        let rest = page_at_rest(&mut self.camera, (page, look), too_high).map_err(fault)?;
         if let Some(reason) = unfit_at_rest(&rest) {
             let unfit = Unfit {
                 build: Builds::of(build),

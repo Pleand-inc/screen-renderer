@@ -16,8 +16,9 @@ use crate::engine::traffic::{Event, Traffic};
 const PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT: &str =
     r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
 
-const FLAGS: [&str; 15] = [
+const FLAGS: [&str; 16] = [
     "--remote-debugging-pipe",
+    "--run-all-compositor-stages-before-draw",
     "--no-first-run",
     "--hide-scrollbars",
     "--mute-audio",

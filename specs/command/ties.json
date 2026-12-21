@@ -22,6 +22,20 @@
   },
   {
     "requirement": "The command compares what the request names",
+    "scenario": "The width of a look",
+    "kind": "test",
+    "path": "tests/screens/command.rs",
+    "name": "a_box_as_wide_as_the_window_has_the_width_of_the_look"
+  },
+  {
+    "requirement": "The command compares what the request names",
+    "scenario": "A look that grows and one that does not",
+    "kind": "test",
+    "path": "tests/screens/command.rs",
+    "name": "a_look_that_grows_is_drawn_higher_and_one_that_does_not_at_its_height"
+  },
+  {
+    "requirement": "The command compares what the request names",
     "scenario": "What the app is told of a look",
     "kind": "test",
     "path": "tests/screens/command.rs",
@@ -33,6 +47,13 @@
     "kind": "test",
     "path": "tests/screens/command.rs",
     "name": "a_build_in_which_a_screen_does_not_stand_is_not_asked_for_it"
+  },
+  {
+    "requirement": "The command compares what the request names",
+    "scenario": "A screen in the build before alone",
+    "kind": "test",
+    "path": "tests/screens/command.rs",
+    "name": "a_screen_in_the_build_before_alone_is_not_asked_of_the_build_after"
   },
   {
     "requirement": "The command compares what the request names",
@@ -50,10 +71,24 @@
   },
   {
     "requirement": "A request that cannot be used is refused",
+    "scenario": "Each fault of the shape",
+    "kind": "test",
+    "path": "tests/screens/command.rs",
+    "name": "a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_started"
+  },
+  {
+    "requirement": "A request that cannot be used is refused",
     "scenario": "Each value that cannot be used",
     "kind": "test",
     "path": "src/request.rs",
     "name": "each_value_that_cannot_be_used_is_refused_by_its_name"
+  },
+  {
+    "requirement": "A request that cannot be used is refused",
+    "scenario": "Each value that cannot be used",
+    "kind": "test",
+    "path": "tests/screens/command.rs",
+    "name": "a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_started"
   },
   {
     "requirement": "The folder is written whole or not at all",

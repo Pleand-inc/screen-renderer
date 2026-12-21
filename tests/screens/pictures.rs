@@ -2,9 +2,13 @@
 
 use std::fs::OpenOptions;
 use std::path::Path;
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::support::app::{Answer, App, Asked};
+use crate::support::command::{
+    asked_of_the_engine, comparing, ended, engine_that_notes_what_it_is_asked,
+};
 use crate::support::told::Told;
 use crate::support::{NARROW, Trial, WIDE, folder_of, screen, that_writes};
 
@@ -178,29 +182,230 @@ fn a_first_picture_holds_a_word_that_is_written_after_the_width_changed() {
     assert_eq!(loads_of(&trial), (1, 1));
 }
 
+const COUNTER: &str = "<p id=said>0</p><script>let count = 0; setInterval(() => { count += 1; said.textContent = count }, 50)</script>";
+
+const COUNT_AFTER_TEN_ROUNDS: &str = "300";
+
+fn texts_before(told: &Told) -> Vec<String> {
+    let changes = told.materials.changes.iter();
+    changes
+        .flat_map(|change| change.texts.iter().map(|text| text.before.clone()))
+        .collect()
+}
+
+fn app_with_a_request_that_does_not_end(body: &'static str) -> App {
+    App::that_answers(move |asked| match asked.path() {
+        "/never" => Answer::text("").after(60_000),
+        _ => Answer::page(body),
+    })
+}
+
+const OPEN: &str = "<p>open</p><script>fetch('/never')</script>";
+
 #[test]
-fn a_page_that_never_rests_gives_its_first_picture_after_five_seconds() {
-    let app = || {
-        App::that_answers(|asked| match asked.path() {
+fn a_page_that_never_rests_gives_its_first_picture_after_ten_rounds_or_five_seconds() {
+    let app = |moving: &'static str| {
+        App::that_answers(move |asked| match asked.path() {
             "/never" => Answer::text("").after(60_000),
-            "/open" => Answer::page("<p>open</p><script>fetch('/never')</script>"),
-            _ => Answer::page(
-                "<p>moving</p><i hidden></i><script>setInterval(() => { document.querySelector('i').textContent += '.' }, 50)</script>",
-            ),
+            "/open" => Answer::page(OPEN),
+            _ => Answer::page(moving),
         })
     };
-    let trial = Trial::of(app(), app()).on(&["/moving", "/open"]);
+    let trial = Trial::of(app(COUNTER), app("<p id=said>-</p>")).on(&["/moving", "/open"]);
     let begun = Instant::now();
     let told = trial.told("never-rests");
     let took = begun.elapsed();
-    assert_eq!(
-        (told.materials.compared, told.materials.changes.len()),
-        (2, 0)
-    );
+    assert_eq!(told.materials.compared, 2);
+    assert_eq!(texts_before(&told), [COUNT_AFTER_TEN_ROUNDS]);
     assert!(
-        took > Duration::from_secs(10) && took < Duration::from_secs(16),
+        took > Duration::from_secs(5) && took < Duration::from_secs(9),
         "{took:?}"
     );
+}
+
+#[test]
+fn a_first_picture_at_the_second_look_waits_five_seconds_for_a_request_that_stays_open() {
+    let trial = Trial::of(
+        app_with_a_request_that_does_not_end(OPEN),
+        app_with_a_request_that_does_not_end(OPEN),
+    )
+    .in_looks(&[WIDE, NARROW]);
+    let begun = Instant::now();
+    let told = trial.told("open-at-the-second-look");
+    let took = begun.elapsed();
+    assert_eq!(
+        (told.materials.compared, told.materials.changes.len()),
+        (1, 0)
+    );
+    assert!(
+        took > Duration::from_secs(10) && took < Duration::from_secs(13),
+        "{took:?}"
+    );
+}
+
+#[test]
+fn a_first_picture_holds_a_word_that_a_timer_writes_from_an_answer() {
+    let app = App::that_answers(|asked| match asked.path() {
+        "/word" => Answer::text("word").after(400),
+        _ => Answer::page(
+            "<p id=said>-</p><script>let word; fetch('/word').then((answer) => answer.text()).then((text) => { word = text }); setTimeout(() => { said.textContent = word ?? '' }, 100)</script>",
+        ),
+    });
+    assert_that_the_first_pictures_agree(
+        "timer-of-an-answer",
+        (page_of("<p id=said>word</p>"), app),
+    );
+}
+
+fn word_after(late: u32) -> String {
+    format!(
+        "<p>still</p><p id=late></p><script>setTimeout(() => {{ late.textContent = 'late' }}, {late})</script>"
+    )
+}
+
+#[test]
+fn a_first_picture_of_a_timer_of_three_seconds_is_taken_within_two_seconds_of_the_load() {
+    let (noted, asked_at) = channel();
+    let late = word_after(3000);
+    let before = App::that_answers(move |asked| {
+        if asked.path() == "/" {
+            noted.send(Instant::now()).unwrap();
+        }
+        Answer::page(&late)
+    });
+    assert_that_the_first_pictures_agree(
+        "three-seconds",
+        (before, page_of("<p>still</p><p id=late>late</p>")),
+    );
+    let took = asked_at.recv().unwrap().elapsed();
+    assert!(took < Duration::from_secs(2), "{took:?}");
+}
+
+#[test]
+fn a_clock_between_two_timers_holds_the_same_number_in_two_runs() {
+    let clock = "<p id=said>-</p><script>const begun = Date.now(); setTimeout(() => { said.textContent = Date.now() - begun }, 3000)</script>";
+    let addresses = ["/", "/2", "/3", "/4"];
+    let run = |name: &str| {
+        let trial = Trial::of(
+            App::that_answers(|_| Answer::page(clock)),
+            App::that_answers(|_| Answer::page("<p id=said>-</p>")),
+        )
+        .on(&addresses);
+        let told = trial.told(name);
+        assert_eq!(told.materials.compared, 4);
+        assert_eq!(told.materials.changes[0].screens, 4);
+        texts_before(&told)
+    };
+    let first = run("clock-first");
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(first, run("clock-second"));
+}
+
+#[test]
+fn a_first_picture_shows_a_bar_that_gets_longer_frame_by_frame_at_its_full_length() {
+    let bar = |width: u32| {
+        format!("<div id=bar style='height: 20px; width: {width}px; background: #00f'></div>")
+    };
+    let growing = format!(
+        "{}<script>let frames = 0; const longer = () => {{ frames += 1; bar.style.width = `${{frames * 100}}px`; if (frames < 5) requestAnimationFrame(longer) }}; requestAnimationFrame(longer)</script>",
+        bar(0)
+    );
+    assert_that_the_first_pictures_agree("frame-by-frame", (page_of(&bar(500)), page_of(&growing)));
+}
+
+#[test]
+fn a_first_picture_holds_a_word_that_comes_in_the_first_round() {
+    let first = (
+        page_of("<p>still</p><p id=late>late</p>"),
+        page_of(&word_after(5500)),
+    );
+    assert_that_the_first_pictures_agree("first-round", first);
+}
+
+#[test]
+fn a_first_picture_does_not_hold_a_word_that_comes_after_a_round_without_a_change() {
+    let after = (
+        page_of("<p>still</p><p id=late></p>"),
+        page_of(&word_after(8000)),
+    );
+    assert_that_the_first_pictures_agree("after-a-round", after);
+}
+
+#[test]
+fn a_first_picture_shows_no_mark_that_goes_when_its_animation_ended() {
+    let fading = "<p>still</p><div id=mark style='width: 50px; height: 50px; background: #00f; transition: opacity 10s'></div><script>setTimeout(() => { mark.addEventListener('transitionend', () => mark.remove()); mark.style.opacity = '0' }, 5200)</script>";
+    assert_that_the_first_pictures_agree(
+        "mark-that-goes",
+        (page_of("<p>still</p>"), page_of(fading)),
+    );
+}
+
+#[test]
+fn a_counter_without_end_is_taken_after_ten_rounds_with_the_same_number_in_two_runs() {
+    let run = |name: &str| {
+        let told = Trial::of_bodies(COUNTER, "<p id=said>-</p>").told(name);
+        texts_before(&told)
+    };
+    let first = run("counter-first");
+    assert_eq!(first, [COUNT_AFTER_TEN_ROUNDS]);
+    assert_eq!(first, run("counter-second"));
+}
+
+#[test]
+fn a_second_load_takes_one_picture_of_a_screen_that_changes_after_600_ms() {
+    let of = |word: &str| {
+        format!(
+            "<p>{word}</p><div style='height: 200px; background: #f00'></div><script>setTimeout(() => {{ document.querySelector('div').style.background = '#00f' }}, 600)</script>"
+        )
+    };
+    let trial = Trial::of_bodies(&of("one"), &of("two"));
+    let (told, asked) = told_with_what_the_engine_was_asked("after-600", &trial);
+    assert_eq!(texts_after(&told), ["two"]);
+    assert!(
+        told.picture(&told.materials.changes[0].pictures.after)
+            .has(BLUE)
+    );
+    let pictures = asked.iter().filter(|one| *one == "Page.captureScreenshot");
+    assert_eq!(pictures.count(), 4);
+}
+
+#[test]
+fn a_second_load_of_a_screen_that_never_rests_takes_one_picture_after_ten_rounds() {
+    let trial = Trial::of_bodies(COUNTER, &format!("{COUNTER}<p>more</p>"));
+    let (told, asked) = told_with_what_the_engine_was_asked("never-rests-second", &trial);
+    assert_eq!(told.materials.changes.len(), 1);
+    let pictures = asked.iter().filter(|one| *one == "Page.captureScreenshot");
+    assert_eq!(pictures.count(), 4);
+}
+
+fn told_with_what_the_engine_was_asked(name: &str, trial: &Trial) -> (Told, Vec<String>) {
+    let folder = folder_of(name);
+    let cache = engine_that_notes_what_it_is_asked(&folder);
+    let run = ended(comparing(&folder, &trial.request()).env("SCREEN_RENDERER_CACHE", &cache));
+    assert_eq!(run.status, Some(0), "{}", run.complained);
+    (Told::read(folder.join("out")), asked_of_the_engine(&folder))
+}
+
+#[test]
+fn the_reads_of_a_document_are_made_in_one_world() {
+    let trial = Trial::of_bodies("<p>same</p>", "<p>same</p>");
+    let (told, asked) = told_with_what_the_engine_was_asked("one-world", &trial);
+    assert_eq!(told.materials.changes, []);
+    let worlds = asked
+        .iter()
+        .filter(|one| *one == "Page.createIsolatedWorld");
+    assert_eq!(worlds.count(), 2);
+}
+
+#[test]
+fn a_page_that_shows_another_document_after_its_first_round_is_compared_as_that_document() {
+    let app = |word: &str| {
+        let first =
+            "<p>first</p><script>setTimeout(() => location.replace('/next'), 5500)</script>";
+        App::of_pages(&[("/", first), ("/next", &format!("<p>{word}</p>"))])
+    };
+    let told = Trial::of(app("one"), app("two")).told("another-document");
+    assert_eq!(texts_after(&told), ["two"]);
 }
 
 #[test]
@@ -244,13 +449,12 @@ fn that_takes_colors(until: u32, word: &str) -> String {
           box.style.background = count * 100 < {until} ? `rgb(${{count * 9}}, 99, 0)` : '#00f'
           if (count * 100 >= {until}) clearInterval(moving)
         }}, 100)
-        setTimeout(() => {{ box.style.background = '#0f0' }}, {until} + 1000)
         </script>"
     )
 }
 
 #[test]
-fn a_screen_that_rests_late_is_taken_at_rest_and_soon_after() {
+fn a_screen_that_rests_late_is_taken_at_rest() {
     let same = Trial::of_bodies(
         &that_takes_colors(1500, "one"),
         &that_takes_colors(1500, "one"),
@@ -313,6 +517,23 @@ fn what_is_told_of_a_change_comes_from_the_load_in_its_look() {
     assert!(!told.picture(&narrow.pictures.after).has(BLUE));
     assert!(!told.picture(&narrow.cuts.after).has(BLUE));
     assert_eq!(narrow.texts[0].places.after[0].top, 203);
+}
+
+#[test]
+fn a_menu_that_a_load_at_1440_alone_draws_is_not_in_the_second_load_at_360() {
+    let of = |word: &str| {
+        format!(
+            "<style>.narrow {{ display: none }} @media (max-width: 400px) {{ .narrow {{ display: inline }} }}</style><script>if (innerWidth > 400) document.write('<div style=\"position: absolute; top: 48px; height: 100px; width: 100px; background: #00f\"></div>')</script><p style='margin-top: 80px; margin-left: 120px'><span class=narrow>{word}</span>-</p>"
+        )
+    };
+    let told = Trial::of_bodies(&of("one"), &of("two"))
+        .in_looks(&[WIDE, NARROW])
+        .told("menu-at-1440");
+    let [narrow] = &told.materials.changes[..] else {
+        panic!("{:?}", told.materials.changes)
+    };
+    assert_eq!(narrow.look, "narrow");
+    assert!(!told.picture(&narrow.pictures.after).has(BLUE));
 }
 
 #[test]
@@ -698,11 +919,17 @@ fn a_screen_that_never_gives_a_picture_is_named() {
 
 #[test]
 fn a_picture_that_is_late_but_in_time_takes_no_other_load() {
-    let late = "<p>late</p><script>onload = () => setTimeout(() => { const until = performance.now() + 5500; while (performance.now() < until); }, 0)</script>";
-    let mut trial = Trial::of_bodies(late, late);
+    let late = "<p>late</p><script>onload = () => setTimeout(() => { const asked = new XMLHttpRequest(); asked.open('GET', '/late', false); asked.send() }, 0)</script>";
+    let app = || {
+        App::that_answers(|asked| match asked.path() {
+            "/late" => Answer::text("late").after(5500),
+            _ => Answer::page(late),
+        })
+    };
+    let mut trial = Trial::of(app(), app());
     trial.longest_wait = Duration::from_secs(8);
     assert_eq!(trial.told("late").materials.compared, 1);
-    assert_eq!(loads_of(&trial), (1, 1));
+    assert_eq!(loads_of_the_root(&trial), (1, 1));
     assert_eq!(
         screen_renderer::Comparison::of("a".into(), "b".into()).longest_wait,
         Duration::from_mins(1)

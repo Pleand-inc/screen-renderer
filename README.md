@@ -20,7 +20,7 @@ The request names the two running builds, the looks, the cookies of each scene a
   "before": "http://127.0.0.1:4001",
   "after": "http://127.0.0.1:4002",
   "looks": [
-    { "name": "wide", "width": 1440, "height": 4000, "touch": false, "scheme": "light" },
+    { "name": "wide", "width": 1440, "height": 768, "touch": false, "scheme": "light", "grows": 512 },
     { "name": "narrow", "width": 360, "height": 4000, "touch": true, "scheme": "light" }
   ],
   "scenes": [{ "name": "signed-in", "cookies": [{ "name": "session", "value": "example" }] }],
@@ -31,7 +31,9 @@ The request names the two running builds, the looks, the cookies of each scene a
 }
 ```
 
-A look must be as high as the highest screen, at most 16,384 pixels. A higher screen is named as not compared.
+A look without `grows` is drawn at its height, which must be that of the highest screen. A look with `grows`, a step in pixels, is drawn at the lowest height, among its height and that height with whole steps added, at which no text and no element without child elements that the page displays ends below the window, whether a box cuts it off or not. Both builds of a screen are drawn at the higher of the two heights that they need, and a later load of a screen opens at the height that the load before it found. A height is at most 16,384 pixels, and a screen that needs more is named as not compared.
+
+The time of a page, that of its timers and its clock, stands still from before it loads, and passes only as the tool grants it, without waiting for the clock of the machine. A page is drawn after 5,000 ms of its time since its load, or since the change of its look or of its height, and after rounds: each round puts the animations at their end, waits one frame and grants 1,000 ms, and rounds are made until one changes no element, ten at most. While a request of the page is open, its time stands still. A page that does not rest is drawn 5 seconds of the clock after the load or the change.
 
 The request of `hovers` names one running build as `app`, and the looks, the scenes and the screens as that of `compare` does, a screen with its address and its scene alone. At least one look has no touch screen, and the screens are drawn in those looks alone.
 
@@ -53,7 +55,9 @@ The request of `hovers` names one running build as `app`, and the looks, the sce
 
 An element can be pressed when it is a link, a button, a control of a form, a `summary` or a `label`, when its role is one of those, when it takes the focus by `tabindex`, or when it sets the pointer of a hand that the element around it does not set. Elements of one screen in one look with the same tag, the same styles and the same size at rest are one kind.
 
-A screen with `"hover": true` that stands in both builds is loaded once more in each build, in each look without a touch screen. The elements of the two builds are paired as for the differences, and the pointer is moved over the first pair of each pair of kinds. What the pointer changes is the points that differ from the picture at rest, counted from the corner of the element, and a hover differs when that differs between the builds. Where one differs, both builds are loaded a third time, the pointer is moved over those pairs alone, and a difference that this load shows too is told as a change with the state `hover`. Of the elements of the build after without a pair, the first of each kind is drawn and held under `hovers`. A screen with `"hover": true` in the build after alone has its hovers drawn and held the same way.
+An element is hovered without the pointer of the engine. The element that the middle of its box shows and each of its ancestors are put into the state `:hover`, and that element gets the events of a mouse that comes, each ancestor too for `pointerenter` and `mouseenter`. A hover ends when the state is taken away and the events of a mouse that leaves are given. After each, the animations are put at their end, the page is granted 1,000 ms of its time, which a request that is open does not hold, and rounds are made; the tool waits for the requests that the page began since the hover, 5 seconds at most.
+
+A screen with `"hover": true` that stands in both builds is hovered in each look without a touch screen: on the pages of the second load of that look, where its pictures differed at the first load, and on a load once more in each build where they did not. The elements of the two builds are paired as for the differences, and the first pair of each pair of kinds is hovered. Under each hover the tool reads the boxes, counted from the corner of the hovered element, the texts, the styles of the elements and of their `::before` and `::after`, and what a `canvas` shows, and holds that against the same reading at rest. A pair whose readings change the same in both builds is done without a picture. For a pair that changes otherwise, both builds are pictured while it is hovered; what the pointer changes is then the points that differ from the picture at rest, counted from the corner of the element, and a hover differs when that differs between the builds. Where one differs, both builds are loaded a third time, those pairs alone are hovered, and a difference that this load shows too is told as a change with the state `hover`. Of the elements of the build after without a pair, the first of each kind is drawn and held under `hovers`. A screen with `"hover": true` in the build after alone has its hovers drawn and held the same way.
 
 A run ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
 
@@ -71,7 +75,7 @@ The parts of `materials.json`:
 | --- | --- |
 | `changes` | Each change once with its number, its state, `rest` or `hover`, its pages, its cuts, the words that changed with their places, and the differences that explain it. A change with the state `hover` holds the element under the pointer, with its tag, its text and its place on the screen that its pictures show, and its cuts and pictures show both builds under the pointer. Changes under the pointer in one look that change the same points, counted from the corner of the element, are one |
 | `hovers` | The hovers of the build after that are compared with nothing, as `hovers` tells them |
-| `notHovered` | The elements over which the pointer was not moved, as `hovers` tells them, with their pages as a change holds them and the build in which the reason holds: `before`, `after` or `both`. Elements of two builds are apart |
+| `notHovered` | The elements that were not hovered, as `hovers` tells them, with their pages as a change holds them and the build in which the reason holds: `before`, `after` or `both`. Elements of two builds are apart |
 | `differences` | Each difference of the elements once with its count and its pages: a text, a style, a size, an element that is new or gone, what became wider than its place, a text that broke into lines of one or two characters |
 | `words` | Each word that changed once, with its count, its pages and its changes |
 | `new`, `gone` | The screens that stand in one build alone |
@@ -87,17 +91,19 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 | --- | --- |
 | `app`, `looks`, `drawn` | The build, the looks, and the number of the screens that were drawn |
 | `hovers` | Each hover once with its number, its look, its pages, the element with its tag, its text and its place, its cuts and whole pictures, the styles of the element that the pointer changes, and whether the pointer changes any point. Hovers of one kind that change the same points, counted from the corner of the element, are one with the count of their screens |
-| `notHovered` | Each element over which the pointer was not moved once, with its tag, its text, its look, the reason, the count of its screens, its pages, and one of its screens with the place of the element on it. The reason is `covered` when another element shows at the middle of the element, `page changed` when an earlier hover left the page changed. Elements in one look with the same reason, tag, text, width and height are one, on one screen as on several |
+| `notHovered` | Each element that was not hovered once, with its tag, its text, its look, the reason, the count of its screens, its pages, and one of its screens with the place of the element on it. The reason is `covered` when another element shows at the middle of the element, `page changed` when an earlier hover left the page changed. Elements in one look with the same reason, tag, text, width and height are one, on one screen as on several |
 | `notCompared` | The screens that could not be drawn, with the reason |
 
 ## What it does not do
 
 - It finds no screens, gives no verdict, calls no AI and makes no page for a person.
 - It does not press, type, scroll or give the focus.
-- In `compare` it moves the pointer over the first pair of each pair of kinds alone, so a pair that answers the pointer in another way than the first of its kinds is missed. A screen in the build before alone has no hover.
-- It moves the pointer over the first element of each kind alone, to the middle of the element. An element that looks as the first of its kind at rest and answers the pointer in another way is missed.
-- After each hover the pointer leaves the page. When the page does not come back to what it was at rest, such as with a menu that stays open, the elements that are left on that page are not hovered.
-- A look with a touch screen has no hover. What appears under the pointer after a delay of the app is drawn only when it is there when the page rests.
+- In `compare` it hovers the first pair of each pair of kinds alone, so a pair that answers the pointer in another way than the first of its kinds is missed. A screen in the build before alone has no hover.
+- It hovers the first element of each kind alone, at the middle of the element. An element that looks as the first of its kind at rest and answers the pointer in another way is missed.
+- When the page does not come back to what it was at rest after a hover ended, such as with a menu that stays open, the elements that are left on that page are not hovered.
+- A look with a touch screen has no hover. What a script draws after a round without a change, without a request, is not drawn. A script that asks whether an event comes from the user is told that it does not.
+- A page that draws on a `canvas` over frames, plays a video, or writes after a round without a change is drawn before it rests.
+- In `compare` a hover that differs between the builds in no value that is read, such as a `mask`, is not told.
 - One load gives the first pictures of all looks, so a part that a screen draws only when it is loaded in another look than the first is missed.
 - It reads no element inside an svg, a frame or a shadow root, and no text that a style sheet writes. A change there is told with its pictures and without a value.
 - A look stands for no phone: the user agent and the density of the pixels are the same in each.

@@ -5,7 +5,7 @@ pub mod command;
 pub mod told;
 
 use std::env;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::time::Duration;
@@ -106,6 +106,7 @@ impl Trial {
     }
 
     pub fn tried_in(&self, folder: &Path) -> Result<Outcome, Failure> {
+        let _beside = beside_other_runs();
         let request = folder.join("request.json");
         fs::write(&request, self.request()).unwrap();
         compare(&Comparison {
@@ -178,6 +179,11 @@ impl Drawing {
     }
 
     pub fn tried_in(&self, folder: &Path) -> Result<HoverOutcome, Failure> {
+        let _beside = beside_other_runs();
+        self.run_in(folder)
+    }
+
+    fn run_in(&self, folder: &Path) -> Result<HoverOutcome, Failure> {
         let request = folder.join("request.json");
         fs::write(&request, self.request()).unwrap();
         hovers(&Hovering {
@@ -187,13 +193,36 @@ impl Drawing {
     }
 
     pub fn drawn(&self, name: &str) -> Drawn {
-        let folder = folder_of(name);
-        let outcome = self
-            .tried_in(&folder)
-            .unwrap_or_else(|failure| panic!("{failure}"));
-        assert_eq!(outcome.materials, folder.join("out/materials.json"));
-        Drawn::read(folder.join("out"))
+        drawn_by(&folder_of(name), |folder| self.tried_in(folder))
     }
+
+    pub fn drawn_without_other_runs(&self, name: &str) -> Drawn {
+        let _alone = without_other_runs();
+        drawn_by(&folder_of(name), |folder| self.run_in(folder))
+    }
+}
+
+fn drawn_by(folder: &Path, run: impl Fn(&Path) -> Result<HoverOutcome, Failure>) -> Drawn {
+    let outcome = run(folder).unwrap_or_else(|failure| panic!("{failure}"));
+    assert_eq!(outcome.materials, folder.join("out/materials.json"));
+    Drawn::read(folder.join("out"))
+}
+
+fn lock_of_the_runs() -> File {
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("runs.lock");
+    File::create(path).unwrap()
+}
+
+pub fn beside_other_runs() -> File {
+    let lock = lock_of_the_runs();
+    lock.lock_shared().unwrap();
+    lock
+}
+
+fn without_other_runs() -> File {
+    let lock = lock_of_the_runs();
+    lock.lock().unwrap();
+    lock
 }
 
 pub fn that_writes(words: &str) -> String {

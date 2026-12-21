@@ -65,6 +65,13 @@ pub struct Touch {
 }
 
 #[derive(Serialize)]
+pub struct TimeOfThePage {
+    pub policy: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub budget: Option<u32>,
+}
+
+#[derive(Serialize)]
 pub struct Feature {
     pub name: String,
     pub value: String,
@@ -121,9 +128,73 @@ pub struct Evaluate {
     pub return_by_value: bool,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EvaluateToObjects {
+    pub expression: String,
+    pub context_id: i64,
+    pub object_group: String,
+}
+
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Held<Content> {
     pub value: Option<Content>,
+    pub object_id: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Properties {
+    pub object_id: String,
+    pub own_properties: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Object {
+    pub object_id: Option<String>,
+    pub subtype: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct Property {
+    pub value: Option<Object>,
+}
+
+#[derive(Deserialize)]
+pub struct PropertiesOf {
+    pub result: Vec<Property>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    pub object_group: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeOf {
+    pub object_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Node {
+    pub node_id: i64,
+}
+
+#[derive(Serialize)]
+pub struct Document {
+    pub depth: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForcedState {
+    pub node_id: i64,
+    pub forced_pseudo_classes: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -164,12 +235,4 @@ pub struct Capture {
 #[derive(Deserialize)]
 pub struct Shot {
     pub data: String,
-}
-
-#[derive(Serialize)]
-pub struct MouseMoved {
-    #[serde(rename = "type")]
-    pub event: String,
-    pub x: f64,
-    pub y: f64,
 }

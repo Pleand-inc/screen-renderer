@@ -85,6 +85,45 @@ fn a_box_as_high_as_the_window_has_the_height_of_the_look() {
 }
 
 #[test]
+fn a_box_as_wide_as_the_window_has_the_width_of_the_look() {
+    let told = Trial::of_bodies(
+        "<p>-</p>",
+        "<style>body { margin: 0 }</style><div style='width: 100vw; height: 50px; background: #abc'></div>",
+    )
+    .in_looks(&[NARROW])
+    .told("width");
+    let picture = told.picture(&told.materials.changes[0].pictures.after);
+    assert_eq!(picture.width, 360);
+    assert_eq!(picture.at(359, 10), [0xaa, 0xbb, 0xcc, 255]);
+}
+
+#[test]
+fn a_look_that_grows_is_drawn_higher_and_one_that_does_not_at_its_height() {
+    let low =
+        r#"{ "name": "low", "width": 1440, "height": 768, "touch": false, "scheme": "light" }"#;
+    let growing = low
+        .replace(r#""low""#, r#""growing""#)
+        .replace(" }", r#", "grows": 512 }"#);
+    let of = |word: &str| {
+        format!(
+            "<style>body {{ margin: 0 }}</style><div style='height: 100vh; overflow: hidden'><p>{word}</p><div style='height: 2000px'></div></div>"
+        )
+    };
+    let told = Trial::of_bodies(&of("one"), &of("two"))
+        .in_looks(&[&growing, low])
+        .told("grows-or-not");
+    let changes = told.materials.changes.iter();
+    let heights = changes.map(|change| {
+        let picture = told.picture(&change.pictures.after);
+        (change.look.clone(), picture.height)
+    });
+    assert_eq!(
+        heights.collect::<Vec<_>>(),
+        [("growing".to_string(), 2304), ("low".to_string(), 768)]
+    );
+}
+
+#[test]
 fn the_density_and_the_user_agent_are_the_same_in_each_look() {
     let touch = NARROW.replace("false", "true");
     let told = Trial::of_bodies(
@@ -119,6 +158,17 @@ fn a_build_in_which_a_screen_does_not_stand_is_not_asked_for_it() {
 }
 
 #[test]
+fn a_screen_in_the_build_before_alone_is_not_asked_of_the_build_after() {
+    let mut trial = Trial::of_bodies("<p>one</p>", "<p>two</p>");
+    trial.screens = vec![screen("/", ("plain", true, false))];
+    let told = trial.told("stands-before");
+    assert_eq!(trial.before.asked_for(), ["/"]);
+    assert_eq!(trial.after.asked_for(), Vec::<String>::new());
+    assert_eq!(told.materials.gone.len(), 1);
+    assert_eq!(told.materials.new, []);
+}
+
+#[test]
 fn an_address_is_loaded_with_its_query() {
     let trial = Trial::of_bodies("<p>one</p>", "<p>one</p>").on(&["/list?page=2"]);
     trial.told("query");
@@ -138,6 +188,16 @@ fn a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_starte
         ("\"width\": 1440, ", "", "width"),
         ("\"width\": 1440", "\"width\": 0", "0 pixels"),
         ("\"height\": 900", "\"height\": 20000", "20000 pixels"),
+        (
+            "\"scheme\": \"light\"",
+            "\"scheme\": \"light\", \"grows\": 0",
+            "grows by 0 pixels",
+        ),
+        (
+            "\"scheme\": \"light\"",
+            "\"scheme\": \"light\", \"grows\": 20000",
+            "grows by 20000 pixels",
+        ),
         ("\"address\": \"/\"", "\"address\": \"list\"", "`list`"),
         ("\"scene\": \"plain\"", "\"scene\": \"other\"", "`other`"),
         (

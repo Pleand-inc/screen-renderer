@@ -22,6 +22,8 @@
   ].join(", ");
   const read = [];
   const pressed = [];
+  let hovered;
+  let held;
 
   const inOneLine = (text) => (text ?? "").replaceAll(/\s+/g, " ").trim();
 
@@ -34,34 +36,53 @@
     height: Math.round(height),
   });
 
-  function whenNothingMoves(longest) {
-    return new Promise((resolve) => {
-      let quiet = setTimeout(done, 100);
-      const limit = setTimeout(done, longest);
-      const observer = new MutationObserver(() => {
-        clearTimeout(quiet);
-        quiet = setTimeout(done, 100);
-      });
-      function done() {
-        observer.disconnect();
-        clearTimeout(quiet);
-        clearTimeout(limit);
-        resolve(true);
+  let round;
+  let watching;
+
+  function noteTheRound(records) {
+    for (const record of records) {
+      if (record.type === "childList") {
+        round.added += 1;
+        continue;
       }
-      observer.observe(document, {
-        attributes: true,
-        characterData: true,
-        childList: true,
-        subtree: true,
-      });
-    });
+      const { target, attributeNamespace, attributeName, oldValue } = record;
+      const values = round.firsts.get(target) ?? new Map();
+      const key = `${attributeNamespace} ${attributeName}`;
+      if (!values.has(key))
+        values.set(key, { namespace: attributeNamespace, name: attributeName, oldValue });
+      round.firsts.set(target, values);
+    }
   }
 
-  async function rest(longest) {
-    const begun = performance.now();
-    const late = new Promise((resolve) => setTimeout(resolve, longest));
-    await Promise.race([document.fonts.ready, late]);
-    return whenNothingMoves(Math.max(0, begun + longest - performance.now()));
+  function valueNow(target, { namespace, name }) {
+    return name === null ? target.data : target.getAttributeNS(namespace, name);
+  }
+
+  function beginARound() {
+    endTheAnimations();
+    watching?.disconnect();
+    round = { added: 0, firsts: new Map() };
+    watching = new MutationObserver(noteTheRound);
+    watching.observe(document, {
+      attributes: true,
+      attributeOldValue: true,
+      characterData: true,
+      characterDataOldValue: true,
+      childList: true,
+      subtree: true,
+    });
+    return new Promise((resolve) => requestAnimationFrame(() => resolve(true)));
+  }
+
+  function changesOfTheRound() {
+    if (round === undefined) return 1;
+    noteTheRound(watching.takeRecords());
+    watching.disconnect();
+    let changes = round.added;
+    for (const [target, values] of round.firsts)
+      for (const value of values.values())
+        if (valueNow(target, value) !== value.oldValue) changes += 1;
+    return changes;
   }
 
   function endTheAnimations() {
@@ -102,7 +123,54 @@
     const foot = feet.reduce((most, one) => Math.max(most, one), 1);
     return {
       height: Math.min(innerHeight, Math.ceil(foot)),
+      window: innerHeight,
       is_too_high: elements.some(scrollsInTheWindow),
+    };
+  }
+
+  let below = new Map();
+  let withTheWindow = new WeakSet();
+
+  const isShown = (element) => element.checkVisibility({ visibilityProperty: true });
+
+  function* drawnFeet() {
+    for (const element of document.querySelectorAll("*"))
+      if (element.childElementCount === 0 && isShown(element)) {
+        const { width, height, bottom } = element.getBoundingClientRect();
+        if (width > 0 && height > 0) yield [element, bottom];
+      }
+    const texts = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode())
+      if (text.data.trim() !== "" && text.parentElement !== null && isShown(text.parentElement)) {
+        range.selectNodeContents(text);
+        const { width, height, bottom } = range.getBoundingClientRect();
+        if (width > 0 && height > 0) yield [text, bottom];
+      }
+  }
+
+  function measure(first) {
+    if (first) {
+      below = new Map();
+      withTheWindow = new WeakSet();
+    }
+    const now = new Map();
+    for (const [drawn, bottom] of drawnFeet()) {
+      const past = Math.round(bottom) - innerHeight;
+      if (past > 0) now.set(drawn, past);
+    }
+    let earlierFits = below.size > 0;
+    for (const [drawn, past] of below)
+      if (now.get(drawn) === past) withTheWindow.add(drawn);
+      else earlierFits = false;
+    for (const drawn of [...now.keys()]) if (withTheWindow.has(drawn)) now.delete(drawn);
+    below = now;
+    const lowest = [...now.values()].reduce((most, one) => Math.max(most, one), 0);
+    return {
+      foot: now.size === 0 ? 0 : innerHeight + lowest,
+      below: now.size > 0,
+      scrolls: [...document.querySelectorAll("*")].some(scrollsInTheWindow),
+      earlier_fits: earlierFits,
     };
   }
 
@@ -351,20 +419,218 @@
   function middleOf(index) {
     const element = pressed[index];
     const { left, top, width, height } = element.getBoundingClientRect();
-    const [x, y] = [left + width / 2, top + height / 2];
-    const shown = document.elementFromPoint(x, y);
-    return { x, y, is_covered: !element.contains(shown) };
+    const at = { x: left + width / 2, y: top + height / 2 };
+    return { at, shown: document.elementFromPoint(at.x, at.y) };
+  }
+
+  function isCovered(index) {
+    return { is_covered: !pressed[index].contains(middleOf(index).shown) };
+  }
+
+  function chainToHover(index) {
+    const { at, shown } = middleOf(index);
+    const chain = [];
+    for (let one = shown; one !== null; one = one.parentElement)
+      chain.unshift(one);
+    hovered = { at, shown, chain };
+    return chain;
+  }
+
+  function mouseEvent(kind, { at, bubbles }) {
+    const told = {
+      bubbles,
+      cancelable: bubbles,
+      composed: true,
+      view: window,
+      clientX: at.x,
+      clientY: at.y,
+      screenX: at.x,
+      screenY: at.y,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    };
+    return kind.startsWith("pointer")
+      ? new PointerEvent(kind, told)
+      : new MouseEvent(kind, told);
+  }
+
+  function enter() {
+    const { at, shown, chain } = hovered;
+    const toTheElement = (kind) =>
+      shown.dispatchEvent(mouseEvent(kind, { at, bubbles: true }));
+    const toEach = (kind) => {
+      for (const one of chain)
+        one.dispatchEvent(mouseEvent(kind, { at, bubbles: false }));
+    };
+    toTheElement("pointerover");
+    toEach("pointerenter");
+    toTheElement("mouseover");
+    toEach("mouseenter");
+    toTheElement("pointermove");
+    toTheElement("mousemove");
+    endTheAnimations();
+    return true;
+  }
+
+  function leave() {
+    const { shown, chain } = hovered;
+    const at = { x: -1, y: -1 };
+    const toTheElement = (kind) =>
+      shown.dispatchEvent(mouseEvent(kind, { at, bubbles: true }));
+    const toEach = (kind) => {
+      for (const one of chain.toReversed())
+        one.dispatchEvent(mouseEvent(kind, { at, bubbles: false }));
+    };
+    toTheElement("pointerout");
+    toEach("pointerleave");
+    toTheElement("mouseout");
+    toEach("mouseleave");
+    hovered = undefined;
+    endTheAnimations();
+    return true;
+  }
+
+  const parts = [null, "::before", "::after"];
+
+  function sumOf(text) {
+    let sum = 2166136261;
+    for (let at = 0; at < text.length; at += 1)
+      sum = Math.imul(sum ^ text.charCodeAt(at), 16777619);
+    return (sum >>> 0).toString(16);
+  }
+
+  function drawnOn(canvas) {
+    try {
+      return sumOf(canvas.toDataURL());
+    } catch {
+      return "unread";
+    }
+  }
+
+  function textIn(element) {
+    if (element.matches(fieldsWithAText)) return inOneLine(element.value);
+    let text = "";
+    for (const node of element.childNodes)
+      if (node.nodeType === Node.TEXT_NODE) text += node.data;
+    return inOneLine(text);
+  }
+
+  function rowOf(element, part) {
+    const styles = getComputedStyle(element, part);
+    const isDrawn = () => styles.content !== "none" && styles.display !== "none";
+    if (part !== null && !isDrawn()) return undefined;
+    const values = held.names.map((name) => valueOf(styles, name));
+    if (part === null) {
+      const { left, top, width, height } = rounded(
+        element.getBoundingClientRect(),
+      );
+      const drawn = element.localName === "canvas" ? drawnOn(element) : "";
+      return { box: [left, top, width, height], cells: [textIn(element), ...values, drawn] };
+    }
+    return {
+      size: `${styles.width} ${styles.height}`,
+      cells: [styles.content, ...values, ""],
+    };
+  }
+
+  function reading() {
+    endTheAnimations();
+    const rows = new Map();
+    const add = (element) => {
+      rows.set(
+        element,
+        parts.map((part) => rowOf(element, part)),
+      );
+      for (const child of element.children)
+        if (
+          child.checkVisibility() ||
+          getComputedStyle(child).display === "contents"
+        )
+          add(child);
+    };
+    add(document.body);
+    return rows;
+  }
+
+  function holdTheRest(names) {
+    held = { names };
+    held.atRest = reading();
+    return true;
+  }
+
+  function boxOf(row, corner) {
+    if (row.box === undefined) return row.size;
+    const [left, top, width, height] = row.box;
+    return `${left - corner.left} ${top - corner.top} ${width} ${height}`;
+  }
+
+  function cellsOf(row, corner) {
+    return row === undefined ? [] : [boxOf(row, corner), ...row.cells];
+  }
+
+  function changesBetween(rest, under, corners) {
+    const names = ["box", "text", ...held.names, "canvas"];
+    const changes = [];
+    const tell = (element, rows) => {
+      parts.forEach((part, at) => {
+        const before = cellsOf(rows.rest?.[at], corners.rest);
+        const after = cellsOf(rows.under?.[at], corners.under);
+        const values = [];
+        names.forEach((name, place) => {
+          const [one, other] = [before[place] ?? null, after[place] ?? null];
+          if (one !== other) values.push([name, one, other]);
+        });
+        if (values.length > 0)
+          changes.push({ tag: element.localName, part: part ?? "", values });
+      });
+    };
+    for (const [element, rows] of under)
+      tell(element, { rest: rest.get(element), under: rows });
+    for (const [element, rows] of rest)
+      if (!under.has(element)) tell(element, { rest: rows });
+    return changes;
+  }
+
+  function cornerIn(rows, element) {
+    const box = rows.get(element)?.[0]?.box;
+    if (box !== undefined) return { left: box[0], top: box[1] };
+    return rounded(element.getBoundingClientRect());
+  }
+
+  function changesUnder(index) {
+    const element = pressed[index];
+    const under = reading();
+    const corners = {
+      rest: cornerIn(held.atRest, element),
+      under: cornerIn(under, element),
+    };
+    return changesBetween(held.atRest, under, corners);
+  }
+
+  function differsFromTheRest() {
+    const corner = { left: 0, top: 0 };
+    const corners = { rest: corner, under: corner };
+    return changesBetween(held.atRest, reading(), corners).length > 0;
   }
 
   return {
-    rest,
+    beginARound,
+    changesOfTheRound,
     still,
+    measure,
     facts,
     elements,
     places: (asked) => asked.map(placesOfWords),
     pressable,
     stylesOf,
     elementsOfThePressable,
-    middleOf,
+    isCovered,
+    chainToHover,
+    enter,
+    leave,
+    holdTheRest,
+    changesUnder,
+    differsFromTheRest,
   };
 })())

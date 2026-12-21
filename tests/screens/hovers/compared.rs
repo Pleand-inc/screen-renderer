@@ -219,6 +219,89 @@ fn a_screen_whose_hovers_do_not_differ_is_loaded_twice() {
     assert_eq!((loads_of(&trial.before), loads_of(&trial.after)), (2, 2));
 }
 
+fn link_beside(word: &str) -> String {
+    format!(
+        "<style>a:hover {{ color: rgb(255, 0, 0) }} p {{ margin-top: 100px }}</style><a href=/x>More</a><p>{word}</p>"
+    )
+}
+
+#[test]
+fn a_screen_that_differs_at_rest_is_hovered_on_the_pages_of_its_second_load() {
+    let trial = Trial::of_bodies(&link_beside("one"), &link_beside("two")).with_hovers();
+    let told = trial.told("hover-differs-at-rest");
+    assert_eq!(states_of(&told), ["rest"]);
+    assert_eq!(told.materials.changes[0].texts[0].after, "two");
+    assert_eq!((loads_of(&trial.before), loads_of(&trial.after)), (2, 2));
+}
+
+#[test]
+fn a_screen_that_differs_at_rest_in_one_of_two_looks_is_loaded_three_times() {
+    let page = |narrow: &str| {
+        format!(
+            "{}<script>const write = () => {{ document.querySelector('p').textContent = innerWidth < 500 ? '{narrow}' : 'one' }}; write(); addEventListener('resize', write)</script>",
+            link_beside("one")
+        )
+    };
+    let trial = Trial::of_bodies(&page("one"), &page("two"))
+        .in_looks(&[WIDE, NARROW])
+        .with_hovers();
+    let told = trial.told("hover-differs-in-one-look");
+    let changes = told.materials.changes.iter();
+    let told_in = changes.map(|change| (change.state.as_str(), change.look.as_str()));
+    assert_eq!(told_in.collect::<Vec<_>>(), [("rest", "narrow")]);
+    assert_eq!((loads_of(&trial.before), loads_of(&trial.after)), (3, 3));
+}
+
+#[test]
+fn a_new_screen_with_hovers_is_loaded_once_more_than_without() {
+    let loads = |hovered: bool| {
+        let mut trial = Trial::of_bodies("", &link_beside("new"));
+        let alone = r#"{ "address": "/", "scene": "plain", "before": false, "after": true }"#;
+        trial.screens = vec![alone.to_string()];
+        if hovered {
+            trial = trial.with_hovers();
+        }
+        trial.told(&format!("hover-new-{hovered}"));
+        loads_of(&trial.after)
+    };
+    assert_eq!(loads(true), loads(false) + 1);
+}
+
+#[test]
+fn of_two_pairs_of_one_kind_the_first_alone_is_hovered() {
+    let page = |rule: &str| {
+        format!(
+            "<style>a {{ display: inline-block; width: 80px }} a:hover {{ color: rgb(0, 0, 255) }} {rule}</style><a href=/1>One</a> <a href=/2>Two</a>"
+        )
+    };
+    let told = Trial::of_bodies(&page(""), &page("a + a:hover { color: rgb(255, 0, 0) }"))
+        .with_hovers()
+        .told("hover-two-pairs-of-one-kind");
+    assert!(!states_of(&told).contains(&"hover"));
+}
+
+#[test]
+fn two_pictures_of_other_heights_that_the_pointer_loads_are_a_change() {
+    let app = |height: u32| {
+        App::that_answers(move |asked| {
+            match asked.path() {
+            "/late.svg" => Answer::of(
+                "image/svg+xml",
+                format!("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='{height}'><rect width='100' height='{height}' fill='rgb(0,255,0)'/></svg>").into_bytes(),
+            )
+            .after(400),
+            _ => Answer::page(
+                "<style>a { display: block; width: 100px } a:hover::after { content: url(/late.svg); display: block }</style><a href=/x>More</a><p>Words</p>",
+            ),
+        }
+        })
+    };
+    let told = Trial::of(app(40), app(80))
+        .with_hovers()
+        .told("hover-two-late-pictures");
+    assert_eq!(states_of(&told), ["hover"]);
+}
+
 #[test]
 fn a_layer_that_one_load_draws_by_chance_is_no_change() {
     let page = |layer: bool| {
