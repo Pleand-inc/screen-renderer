@@ -105,10 +105,12 @@ fn a_warning_fails_the_lint() {
         "warning.json",
         r#"{ "extends": ["../../../.oxlintrc.json"], "rules": { "code-checks/no-comments": "warn" } }"#,
     );
-    let settings = format!("src/page/{SAMPLE}/warning.json");
-    let ended = checked(&[LINT[0], LINT[1], "--config", &settings]);
-    assert_named(&ended, &["warning code-checks(no-comments)"]);
-    assert!(!ended.said.contains(": error "), "{}", ended.said);
+    let folder = format!("src/page/{SAMPLE}");
+    let settings = format!("{folder}/warning.json");
+    let words = ["--format", "github", "--config", &settings, &folder];
+    let ended = checked(&[&LINT[..], &words[..]].concat());
+    assert_named(&ended, &["::warning file=", "code-checks(no-comments)"]);
+    assert!(!ended.said.contains("::error"), "{}", ended.said);
 }
 
 #[test]
