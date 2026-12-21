@@ -387,6 +387,28 @@ fn told_with_what_the_engine_was_asked(name: &str, trial: &Trial) -> (Told, Vec<
 }
 
 #[test]
+fn the_reads_of_a_document_are_made_in_one_world() {
+    let trial = Trial::of_bodies("<p>same</p>", "<p>same</p>");
+    let (told, asked) = told_with_what_the_engine_was_asked("one-world", &trial);
+    assert_eq!(told.materials.changes, []);
+    let worlds = asked
+        .iter()
+        .filter(|one| *one == "Page.createIsolatedWorld");
+    assert_eq!(worlds.count(), 2);
+}
+
+#[test]
+fn a_page_that_shows_another_document_after_its_first_round_is_compared_as_that_document() {
+    let app = |word: &str| {
+        let first =
+            "<p>first</p><script>setTimeout(() => location.replace('/next'), 5500)</script>";
+        App::of_pages(&[("/", first), ("/next", &format!("<p>{word}</p>"))])
+    };
+    let told = Trial::of(app("one"), app("two")).told("another-document");
+    assert_eq!(texts_after(&told), ["two"]);
+}
+
+#[test]
 fn a_picture_shows_no_caret_and_each_animation_at_its_end() {
     let page = |more: &str, after: &str| {
         page_of(&format!(

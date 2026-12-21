@@ -518,6 +518,8 @@
 
   function rowOf(element, part) {
     const styles = getComputedStyle(element, part);
+    const isDrawn = () => styles.content !== "none" && styles.display !== "none";
+    if (part !== null && !isDrawn()) return undefined;
     const values = held.names.map((name) => valueOf(styles, name));
     if (part === null) {
       const { left, top, width, height } = rounded(
@@ -526,8 +528,6 @@
       const drawn = element.localName === "canvas" ? drawnOn(element) : "";
       return { box: [left, top, width, height], cells: [textIn(element), ...values, drawn] };
     }
-    if (styles.content === "none" || styles.display === "none")
-      return undefined;
     return {
       size: `${styles.width} ${styles.height}`,
       cells: [styles.content, ...values, ""],

@@ -71,10 +71,20 @@ The measures of this design were made on 2026-12-21 on one machine of 10 cores w
 
 - Reason: with the time of a page held and no limit, a picture took 3 to 10 seconds on some pages, and 50 ms with the limit. The frame after a hover, for which the limit was taken away, is now a step of a round.
 
+### The reads of a document are made in one world
+
+- The tool makes the world in which its script reads a page once for a document, and makes it anew when the engine tells that the page shows another document.
+- Reason: a world was made for each read, 34,000 times on the sample of the first app, which took 36 s of the 745 s that its lanes spent.
+
+### A part that is not drawn is told before its values are read
+
+- The reading of the elements at rest and under a hover asks whether `::before` and `::after` of an element are drawn before it reads their values.
+- Reason: the values of a part that is not drawn were read and dropped. The reading of a page took 18 ms and takes 7 ms, and a hover is read twice.
+
 ## Risks
 
 - Virtual time is marked experimental in the protocol. The version of the engine is the one that the tool names, so a change of it comes with a change of that version, and the tests of the scenarios meet it.
-- The whole run was made once with these decisions as the copy had them: 593 s, 7 s under the 600 s that the caller of the trial asks for. The policy of the hovers and the one height of both builds are not in that measure.
+- The whole run takes 632.6 s on the machine of the trial, 33 s more than the 600 s that the caller of the trial asks for, where the copy of the trial took 593 s. Of the time of the lanes on the sample of the first app, 42% is the loads, 31% the hovers and 9% the pictures.
 - A page that draws on a `canvas` over frames, plays a video, or writes after a round without a change is drawn earlier than it rests.
 - The changes of one background are more: 133 against 61 on the screens of the trial. The sums of the screens under them are 1,065, 1,065 and 286 in the three looks against 1,065, 1,058 and 315; a verdict for each screen is at hand for the sample alone, where it is the same.
 
@@ -85,8 +95,8 @@ The measures of this design were made on 2026-12-21 on one machine of 10 cores w
 - With the limit of the frame rate back, a page whose time was held while another page of the engine loaded gave no picture. The engine is started with `--run-all-compositor-stages-before-draw`, with which it gives one. On the sample with `--disable-frame-rate-limit` in its place, more than 10 pages gave no picture and the run stopped.
 - The clock of a page is the instant at which the run began and the whole milliseconds since the load, so that two runs read the same number.
 - The limit of 5 s is counted from the grant at the load or at the change, and a grant ends no earlier than 250 ms after it was made.
-- Mutation of the lines that this change touches, with all the tests but the one that reads the commit from git, and a limit of 150 s a mutant: 75 caught, 63 that do not build, 4 past the limit, none missed. The four stop the grant or the holding of the time, and the tests then wait past the limit.
-- The comparison of the trial, on one machine of 10 cores with nothing else running, with the change that every screen shows: 129 screens in three looks, with the tool built from this change, whose request names the height 768 and `"grows": 512` for each look, and with the tool at the base of the unit, whose request names 16,384. Each wrote a line for each screen and look with its verdict.
+- Mutation of the lines that this change touches, with all the tests but the one that reads the commit from git, and a limit of 150 s a mutant: 75 caught, 63 that do not build, 4 past the limit, none missed. The four stop the grant or the holding of the time, and the tests then wait past the limit. Of the lines of the two decisions on the reads, run after them: 11 caught, 2 that do not build, none missed.
+- The comparison of the trial, on one machine of 10 cores with nothing else running, with the change that every screen shows: 129 screens in three looks, with the tool built from this change before the two decisions on the reads, whose request names the height 768 and `"grows": 512` for each look, and with the tool at the base of the unit, whose request names 16,384. Each wrote a line for each screen and look with its verdict.
 
   | Run | Screens | Tool at the base | This change | Second run of this change |
   | --- | --- | --- | --- | --- |
@@ -95,18 +105,19 @@ The measures of this design were made on 2026-12-21 on one machine of 10 cores w
 
 - Of the 387 lines of a screen and a look, the two tools tell 385 alike. Of the other two, one a verdict at rest and one the elements that a panel covers, the tool at the base tells each as this change does when the screen is run alone; its run of the sample told them otherwise.
 - The two runs of this change tell each line alike, and each picture and each cut is the same file. The materials of the first app differ in one style: the margin of a list inside a closed menu, which no picture shows, is read as 0 or as 319 pixels in other screens from run to run. Six of those screens alone, three runs each, read no difference. Why the reading changes was not found.
-- The whole run of 1,023 screens through the caller, once, with the tool built from this change:
+- The whole run of 1,023 screens through the caller, with the use of the processor sampled beside it, once with a world for each read and the values of each part read, and once with the tool of this change:
 
-  | Step | Time |
-  | --- | --- |
-  | Builds and servers | 22.0 s |
-  | Walk of the screens | 11.5 s |
-  | Tool, first app, 659 screens | 655.4 s |
-  | Tool, second app, 364 screens | 104.7 s |
-  | Whole | 794.1 s |
+  | Step | A world for each read, each part read | This change |
+  | --- | --- | --- |
+  | Builds and servers | 12.4 s | 15.0 s |
+  | Walk of the screens | 3.8 s | 5.9 s |
+  | Tool, first app, 659 screens | 574.1 s | 516.5 s |
+  | Tool, second app, 364 screens | 103.0 s | 94.9 s |
+  | Whole | 693.6 s | 632.6 s |
 
-- It tells what the run at the base tells but the number of changes in the first app: 124 against 61 (34, 47 and 43 in the three looks against 18, 20 and 23), as the trial found. In both, every screen is compared, no change is a hover, 375 and 49 entries are not hovered, and the second app has 372 changes.
-- The whole run takes more than 600 s. The split of the time of the tool, on the sample of the first app (80.6 s as built): without hovers 54.7 s; with the looks 16,384 high and no growth 156.1 s; one look alone 59.0 s at 1440, 43.6 s at 768 and 19.8 s at 360, which has no pointer. A run without hovers of the first app would take about 445 s by that share, and the whole about 585 s; that is an estimate from the sample, not a run.
+- Each picture and each cut of the two runs is the same file, 434 of the first app and 1,488 of the second. An earlier run of the first of the two took 794.1 s; what else ran on the machine then was not looked at.
+- The whole run tells what the run at the base tells but the number of changes in the first app: 124 against 61 (34, 47 and 43 in the three looks against 18, 20 and 23), as the trial found. In both, every screen is compared, no change is a hover, 375 and 49 entries are not hovered, and the second app has 372 changes.
+- The time of the lanes on the sample of the first app, 566 s for 83 screens with the tool of this change: 239 s for 542 loads (a new page 49 s, the answer of the app 45 s, the load 145 s), 178 s for 2,298 hovers (the frames of the rounds 48 s, the readings 33 s, the forced states 29 s), 50 s for 874 pictures. Without hovers the sample took 54.7 s where it took 80.6 s with them, before the two decisions on the reads.
 
 ## Scenario review
 

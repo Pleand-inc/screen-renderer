@@ -366,11 +366,16 @@ impl Camera {
     }
 
     fn world(&mut self, page: &Page) -> Result<i64, Failure> {
+        if let Some(kept) = self.traffic(page).world() {
+            return Ok(kept);
+        }
         let world = NewWorld {
             frame_id: page.frame.clone(),
             world_name: "screen-renderer".to_string(),
         };
         let world = self.ask::<World>(page, ("Page.createIsolatedWorld", world))?;
+        self.traffic(page)
+            .keep_the_world(world.execution_context_id);
         Ok(world.execution_context_id)
     }
 

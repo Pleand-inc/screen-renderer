@@ -9,6 +9,7 @@ pub enum Event {
     Ended(String),
     Answered { frame: String, status: u32 },
     Loaded,
+    Navigated,
     DialogOpened,
     GrantSpent,
 }
@@ -72,6 +73,7 @@ impl Event {
                 }
             }
             "Page.loadEventFired" => Self::Loaded,
+            "Page.frameNavigated" => Self::Navigated,
             "Page.javascriptDialogOpening" => Self::DialogOpened,
             "Emulation.virtualTimeBudgetExpired" => Self::GrantSpent,
             _ => return Ok(None),
@@ -87,6 +89,7 @@ pub struct Traffic {
     pub loaded: bool,
     grants_spent: u64,
     granted: Option<(u64, Instant)>,
+    world: Option<i64>,
 }
 
 impl Traffic {
@@ -100,6 +103,7 @@ impl Traffic {
             }
             Event::Answered { frame, status } => self.answers.push((frame, status)),
             Event::Loaded => self.loaded = true,
+            Event::Navigated => self.world = None,
             Event::DialogOpened => {}
             Event::GrantSpent => self.grants_spent += 1,
         }
@@ -120,6 +124,14 @@ impl Traffic {
 
     pub fn close_the_grant(&mut self) {
         self.granted = None;
+    }
+
+    pub fn world(&self) -> Option<i64> {
+        self.world
+    }
+
+    pub fn keep_the_world(&mut self, world: i64) {
+        self.world = Some(world);
     }
 
     pub fn open(&self) -> BTreeSet<String> {
@@ -175,6 +187,7 @@ mod tests {
             is(Event::Ended("r".to_string()))
         );
         assert_eq!(of("Page.loadEventFired", "{}"), is(Event::Loaded));
+        assert_eq!(of("Page.frameNavigated", "{}"), is(Event::Navigated));
         assert_eq!(
             of("Page.javascriptDialogOpening", "{}"),
             is(Event::DialogOpened)
@@ -192,7 +205,7 @@ mod tests {
             is(answered)
         );
         assert_eq!(of("Network.responseReceived", &answer("Image")), None);
-        assert_eq!(of("Page.frameNavigated", "{}"), None);
+        assert_eq!(of("Page.frameStartedLoading", "{}"), None);
         assert_eq!(read(r#"{"id": 1, "sessionId": "s", "result": {}}"#), None);
     }
 
@@ -210,6 +223,17 @@ mod tests {
         assert!(traffic.has_spent_the_grant());
         traffic.close_the_grant();
         assert_eq!(traffic.granted_at(), None);
+    }
+
+    #[test]
+    fn the_world_of_a_document_is_kept_until_the_page_shows_another() {
+        let mut traffic = Traffic::default();
+        assert_eq!(traffic.world(), None);
+        traffic.keep_the_world(7);
+        traffic.note(Event::Loaded);
+        assert_eq!(traffic.world(), Some(7));
+        traffic.note(Event::Navigated);
+        assert_eq!(traffic.world(), None);
     }
 
     #[test]
