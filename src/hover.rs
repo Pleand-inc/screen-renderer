@@ -282,15 +282,31 @@ pub fn names_of_the_read_values() -> Vec<String> {
     [names_of_the_styles(), painted.to_vec()].concat()
 }
 
-pub fn page_at_rest(camera: &mut Camera, (page, look): (&Page, &Look)) -> Result<Rest, Failure> {
-    camera.rest(page).map_err(Failure::Page)?;
+pub fn page_at_rest(
+    camera: &mut Camera,
+    (page, look): (&Page, &Look),
+    too_high: bool,
+) -> Result<Rest, Failure> {
     let taken = camera.picture(page, look).map_err(Failure::Page)?;
+    let taken = Taken {
+        is_too_high: taken.is_too_high || too_high,
+        ..taken
+    };
+    let picture = read(&taken)?;
+    rest_of_a_picture(camera, page, (taken, picture))
+}
+
+pub fn rest_of_a_picture(
+    camera: &mut Camera,
+    page: &Page,
+    (taken, picture): (Taken, Picture),
+) -> Result<Rest, Failure> {
     let pressable = camera.pressable(page).map_err(Failure::Page)?;
     let names = names_of_the_read_values();
     camera.hold_the_rest(page, &names).map_err(Failure::Page)?;
     Ok(Rest {
-        picture: read(&taken)?,
         taken,
+        picture,
         pressable,
     })
 }
@@ -497,10 +513,11 @@ impl Studio {
             }
             None => return self.opened_for((job, look), build),
         };
+        let height = self.height_in(look);
         if held.opened_in != look
             && let Some(dressed) = self.looks.get(look)
         {
-            let dressing = self.camera.dress(&held.page, dressed);
+            let dressing = self.camera.dress(&held.page, (dressed, height));
             dressing.map_err(build.page_fault())?;
         }
         Ok(Ok(held))
@@ -522,7 +539,9 @@ impl Studio {
             build,
             failure: failure.into(),
         };
-        let rest = page_at_rest(&mut self.camera, (page, look)).map_err(fault)?;
+        let too_high = self.rested(&[(build, page)], of.1)?;
+        let too_high = too_high.first().copied().unwrap_or_default();
+        let rest = page_at_rest(&mut self.camera, (page, look), too_high).map_err(fault)?;
         if let Some(reason) = unfit_at_rest(&rest) {
             let unfit = Unfit {
                 build: Builds::of(build),

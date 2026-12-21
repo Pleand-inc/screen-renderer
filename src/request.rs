@@ -4,7 +4,7 @@ use std::fmt;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-const LARGEST_SIDE: u32 = 16_384;
+pub const LARGEST_SIDE: u32 = 16_384;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -21,6 +21,8 @@ pub struct Look {
     pub height: u32,
     pub touch: bool,
     pub scheme: Scheme,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grows: Option<u32>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -111,6 +113,7 @@ pub enum Failure {
     NotAnOrigin(String),
     NotAnAddress(String),
     NotASide { look: String, pixels: u32 },
+    NotAStep { look: String, pixels: u32 },
     NoLook,
     NoLookWithAPointer,
     NoScreen,
@@ -138,6 +141,10 @@ impl fmt::Display for Failure {
             Self::NotASide { look, pixels } => write!(
                 formatter,
                 "the look `{look}` has a side of {pixels} pixels, and one of 1 to {LARGEST_SIDE} can be used"
+            ),
+            Self::NotAStep { look, pixels } => write!(
+                formatter,
+                "the look `{look}` grows by {pixels} pixels, and a step of 1 to {LARGEST_SIDE} can be used"
             ),
             Self::NoLook => formatter.write_str("`looks` holds no look"),
             Self::NoLookWithAPointer => {
@@ -189,6 +196,7 @@ fn check_the_looks(looks: &[Look]) -> Result<(), Failure> {
         name,
         width,
         height,
+        grows,
         ..
     } in looks
     {
@@ -202,6 +210,14 @@ fn check_the_looks(looks: &[Look]) -> Result<(), Failure> {
                     pixels,
                 });
             }
+        }
+        if let Some(pixels) = *grows
+            && !(1..=LARGEST_SIDE).contains(&pixels)
+        {
+            return Err(Failure::NotAStep {
+                look: name.clone(),
+                pixels,
+            });
         }
     }
     Ok(())
@@ -358,6 +374,16 @@ mod tests {
             ("1440", "16385", "`wide` has a side of 16385"),
             ("4000", "20000", "`wide` has a side of 20000"),
             ("4000", "0", "`wide` has a side of 0"),
+            (
+                r#""light"}"#,
+                r#""light", "grows": 0}"#,
+                "`wide` grows by 0",
+            ),
+            (
+                r#""light"}"#,
+                r#""light", "grows": 20000}"#,
+                "`wide` grows by 20000",
+            ),
             ("http://127.0.0.1:3000", "localhost", "`localhost`"),
             (
                 "http://127.0.0.1:3001",
@@ -389,7 +415,22 @@ mod tests {
     fn the_largest_and_the_smallest_side_are_taken() {
         for side in ["1", "16384"] {
             assert!(request_in(&WHOLE.replacen("1440", side, 1)).is_ok());
+            let grows = format!(r#""light", "grows": {side}}}"#);
+            let request = request_in(&WHOLE.replacen(r#""light"}"#, &grows, 1)).unwrap();
+            assert_eq!(
+                request
+                    .looks
+                    .first()
+                    .unwrap()
+                    .grows
+                    .map(|step| step.to_string()),
+                Some(side.to_string())
+            );
         }
+        assert_eq!(
+            request_in(WHOLE).unwrap().looks.first().unwrap().grows,
+            None
+        );
     }
 
     #[test]

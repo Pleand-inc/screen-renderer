@@ -65,6 +65,13 @@ pub struct Touch {
 }
 
 #[derive(Serialize)]
+pub struct TimeOfThePage {
+    pub policy: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub budget: Option<u32>,
+}
+
+#[derive(Serialize)]
 pub struct Feature {
     pub name: String,
     pub value: String,

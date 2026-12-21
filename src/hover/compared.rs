@@ -4,14 +4,14 @@ use std::thread::{self, ScopedJoinHandle};
 use super::{
     Change, Drawn, Failure, Held, NotHovered, OfALook, Pressable, Reason, Rest, Under, Unread,
     hover_one, joined, left_changed, name_of_a_picture_at_rest,
-    name_of_a_picture_under_the_pointer, page_at_rest, unfit_at_rest,
+    name_of_a_picture_under_the_pointer, page_at_rest, rest_of_a_picture, unfit_at_rest,
 };
 use crate::elements::{Sides, pairs_between};
-use crate::page::{Hovered, Page};
+use crate::page::{Hovered, Page, Taken};
 use crate::place::Place;
 use crate::points::{self, Answered, Picture, differ_under_the_pointer, verdict_under_the_pointer};
 use crate::request::Look;
-use crate::screen::{self, Build, Builds, Fault, Job, Studio, Unfit};
+use crate::screen::{self, Build, Builds, Fault, Job, Opened, Studio, Unfit};
 
 pub struct Changed {
     pub element: Pressable,
@@ -161,6 +161,29 @@ fn picture_fault(cause: points::Failure) -> Fault {
     }
 }
 
+type Shot = (Taken, Picture);
+
+fn pages_of_a_second_load(opened: Sides<Opened>, look: usize) -> (Sides<Held>, Sides<Shot>) {
+    let parted = |opened: Opened| {
+        let shot = (opened.taken(), opened.picture);
+        let held = Held {
+            page: opened.page,
+            opened_in: look,
+            left_changed: false,
+        };
+        (held, shot)
+    };
+    let (before, shot_before) = parted(opened.before);
+    let (after, shot_after) = parted(opened.after);
+    (
+        Sides { before, after },
+        Sides {
+            before: shot_before,
+            after: shot_after,
+        },
+    )
+}
+
 fn kept_pages(pages: Sides<Held>, left_changed: Sides<bool>) -> Sides<Option<Held>> {
     let kept = |held: Held, left_changed| Held {
         left_changed,
@@ -183,15 +206,22 @@ impl Studio {
                 drawn.push(OfALook::WithoutAPointer);
                 continue;
             }
-            let pages = match self.both_held_in((job, number), held)? {
-                Ok(pages) => pages,
-                Err(unfit) => {
-                    drawn.push(OfALook::Unfit(unfit));
-                    held = Sides::default();
-                    continue;
+            let (pages, kept) = if let Some(opened) = self.second_load_in(number) {
+                self.let_go(held.before, Build::Before)?;
+                self.let_go(held.after, Build::After)?;
+                let (pages, kept) = pages_of_a_second_load(opened, number);
+                (pages, Some(kept))
+            } else {
+                match self.both_held_in((job, number), held)? {
+                    Ok(pages) => (pages, None),
+                    Err(unfit) => {
+                        drawn.push(OfALook::Unfit(unfit));
+                        held = Sides::default();
+                        continue;
+                    }
                 }
             };
-            let looking = self.looked_in(((job.number, number), look), &pages)?;
+            let looking = self.looked_in(((job.number, number), look), (&pages, kept))?;
             drawn.push(OfALook::Drawn(looking.drawn));
             if !looking.differing.is_empty() {
                 differing.push((number, looking.differing));
@@ -236,10 +266,26 @@ impl Studio {
         Ok(Err(Unfit { build, reason }))
     }
 
-    fn rests_of(&mut self, (pages, look): (&Sides<Held>, &Look)) -> Result<Sides<Rest>, Fault> {
-        let before = page_at_rest(&mut self.camera, (&pages.before.page, look));
+    fn rests_of(
+        &mut self,
+        (pages, look): (&Sides<Held>, (usize, &Look)),
+        kept: Option<Sides<Shot>>,
+    ) -> Result<Sides<Rest>, Fault> {
+        let (page_before, page_after) = (&pages.before.page, &pages.after.page);
+        if let Some(Sides { before, after }) = kept {
+            let before = rest_of_a_picture(&mut self.camera, page_before, before);
+            let before = before.map_err(fault_of(Build::Before))?;
+            let after = rest_of_a_picture(&mut self.camera, page_after, after);
+            let after = after.map_err(fault_of(Build::After))?;
+            return Ok(Sides { before, after });
+        }
+        let (number, look) = look;
+        let shown = [(Build::Before, page_before), (Build::After, page_after)];
+        let too_high = self.rested(&shown, number)?;
+        let too_high = |build: usize| too_high.get(build).copied().unwrap_or_default();
+        let before = page_at_rest(&mut self.camera, (page_before, look), too_high(0));
         let before = before.map_err(fault_of(Build::Before))?;
-        let after = page_at_rest(&mut self.camera, (&pages.after.page, look));
+        let after = page_at_rest(&mut self.camera, (page_after, look), too_high(1));
         let after = after.map_err(fault_of(Build::After))?;
         Ok(Sides { before, after })
     }
@@ -276,9 +322,9 @@ impl Studio {
     fn looked_in(
         &mut self,
         (of, look): ((usize, usize), &Look),
-        pages: &Sides<Held>,
+        (pages, kept): (&Sides<Held>, Option<Sides<Shot>>),
     ) -> Result<Looking, Fault> {
-        let rests = self.rests_of((pages, look))?;
+        let rests = self.rests_of((pages, (of.1, look)), kept)?;
         let mut looking = Looking {
             drawn: Drawn {
                 hovers: Vec::new(),
@@ -508,7 +554,7 @@ impl Studio {
         (of, look): ((usize, usize), &Look),
         (pages, differing): (&Sides<Held>, Vec<Differing>),
     ) -> Result<(Pointed, Sides<bool>), Fault> {
-        let rests = self.rests_of((pages, look))?;
+        let rests = self.rests_of((pages, (of.1, look)), None)?;
         let mut pointed = Pointed::default();
         let mut left_changed = Sides::<bool>::default();
         if unfit_at_rest(&rests.before).is_some() || unfit_at_rest(&rests.after).is_some() {

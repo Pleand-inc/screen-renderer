@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::time::Instant;
 
 use serde::Deserialize;
 
@@ -9,6 +10,7 @@ pub enum Event {
     Answered { frame: String, status: u32 },
     Loaded,
     DialogOpened,
+    GrantSpent,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +73,7 @@ impl Event {
             }
             "Page.loadEventFired" => Self::Loaded,
             "Page.javascriptDialogOpening" => Self::DialogOpened,
+            "Emulation.virtualTimeBudgetExpired" => Self::GrantSpent,
             _ => return Ok(None),
         };
         Ok(Some((session, event)))
@@ -82,6 +85,8 @@ pub struct Traffic {
     open: BTreeSet<String>,
     answers: Vec<(String, u32)>,
     pub loaded: bool,
+    grants_spent: u64,
+    granted: Option<(u64, Instant)>,
 }
 
 impl Traffic {
@@ -96,11 +101,25 @@ impl Traffic {
             Event::Answered { frame, status } => self.answers.push((frame, status)),
             Event::Loaded => self.loaded = true,
             Event::DialogOpened => {}
+            Event::GrantSpent => self.grants_spent += 1,
         }
     }
 
-    pub fn is_quiet(&self) -> bool {
-        self.open.is_empty()
+    pub fn grant(&mut self, at: Instant) {
+        self.granted = Some((self.grants_spent, at));
+    }
+
+    pub fn granted_at(&self) -> Option<Instant> {
+        self.granted.map(|(_, at)| at)
+    }
+
+    pub fn has_spent_the_grant(&self) -> bool {
+        self.granted
+            .is_none_or(|(spent, _)| self.grants_spent > spent)
+    }
+
+    pub fn close_the_grant(&mut self) {
+        self.granted = None;
     }
 
     pub fn open(&self) -> BTreeSet<String> {
@@ -121,6 +140,8 @@ impl Traffic {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::{Event, Traffic};
 
     fn read(text: &str) -> Option<(String, Event)> {
@@ -158,6 +179,10 @@ mod tests {
             of("Page.javascriptDialogOpening", "{}"),
             is(Event::DialogOpened)
         );
+        assert_eq!(
+            of("Emulation.virtualTimeBudgetExpired", "{}"),
+            is(Event::GrantSpent)
+        );
         let answered = Event::Answered {
             frame: "f".to_string(),
             status: 404,
@@ -172,15 +197,19 @@ mod tests {
     }
 
     #[test]
-    fn a_page_is_quiet_when_each_request_has_ended() {
+    fn a_grant_is_spent_by_the_first_end_that_the_engine_tells_after_it() {
         let mut traffic = Traffic::default();
-        assert!(traffic.is_quiet());
-        traffic.note(Event::Asked("1".to_string()));
-        traffic.note(Event::Asked("2".to_string()));
-        traffic.note(Event::Ended("1".to_string()));
-        assert!(!traffic.is_quiet());
-        traffic.note(Event::Ended("2".to_string()));
-        assert!(traffic.is_quiet());
+        assert_eq!(traffic.granted_at(), None);
+        assert!(traffic.has_spent_the_grant());
+        traffic.note(Event::GrantSpent);
+        let at = Instant::now();
+        traffic.grant(at);
+        assert_eq!(traffic.granted_at(), Some(at));
+        assert!(!traffic.has_spent_the_grant());
+        traffic.note(Event::GrantSpent);
+        assert!(traffic.has_spent_the_grant());
+        traffic.close_the_grant();
+        assert_eq!(traffic.granted_at(), None);
     }
 
     #[test]

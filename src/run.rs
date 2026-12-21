@@ -86,6 +86,7 @@ impl Work for HoveringAlone {
     type Done = HoversOfAScreen;
 
     fn done(&self, studio: &mut Studio, job: &Job) -> Result<HoversOfAScreen, Fault> {
+        studio.begin();
         studio.hovers_alone(job, Build::After)
     }
 
@@ -212,6 +213,8 @@ impl Plan {
             },
             looks: self.request.looks.clone(),
             pictures: self.pictures.clone(),
+            heights: Vec::new(),
+            second_loads: Vec::new(),
         })
     }
 

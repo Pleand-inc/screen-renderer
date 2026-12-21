@@ -6,7 +6,6 @@ mod page;
 mod place;
 mod points;
 mod request;
-mod resting;
 mod run;
 mod screen;
 mod unfinished;
@@ -29,8 +28,6 @@ use run::{Comparing, HoveringAlone, Plan, check_the_apps};
 use unfinished::Unfinished;
 
 pub use engine::archive::VERSION as VERSION_OF_THE_ENGINE;
-
-const MOST_LANES: usize = 4;
 
 const NAME_OF_THE_MATERIALS: &str = "materials.json";
 
@@ -185,7 +182,7 @@ fn carried_out_in<Done>(
             pictures: folder.pictures(),
             without_a_sandbox,
             patience,
-            lanes: cores.get().min(MOST_LANES),
+            lanes: cores.get(),
             begun_at: milliseconds_now()?,
             request,
         };
