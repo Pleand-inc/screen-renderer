@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io;
+use std::mem;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -19,10 +19,7 @@ use crate::points::{
     self, Picture, Size, Squares, look_of, parts_of, squares_that_differ, what_differs_in,
 };
 use crate::request::{Cookie, Look, Screen};
-use crate::resting::Resting;
 use crate::words::{runs_that_changed, words_of};
-
-const BETWEEN_PICTURES: Duration = Duration::from_millis(250);
 
 const FIRST_STATUS_OF_A_FAULT: u32 = 500;
 
@@ -197,18 +194,29 @@ pub struct Studio {
     pub origins: Sides<String>,
     pub looks: Vec<Look>,
     pub pictures: PathBuf,
+    pub heights: Vec<u32>,
+    pub second_loads: Vec<SecondLoad>,
 }
 
-enum First {
-    Unfit(Reason),
-    Loaded { facts: Facts, taken: Vec<Taken> },
+pub struct Opened {
+    pub page: Page,
+    pub picture: Picture,
+    pub bytes: Vec<u8>,
+    pub is_too_high: bool,
 }
 
-struct Opened {
-    page: Page,
-    picture: Picture,
-    bytes: Vec<u8>,
-    is_too_high: bool,
+impl Opened {
+    pub fn taken(&self) -> Taken {
+        Taken {
+            bytes: self.bytes.clone(),
+            is_too_high: self.is_too_high,
+        }
+    }
+}
+
+pub struct SecondLoad {
+    pub look: usize,
+    pub opened: Sides<Opened>,
 }
 
 pub fn name_of_a_picture((number, look): (usize, usize), build: Build) -> String {
@@ -238,7 +246,20 @@ fn those_that_meet(parts: Vec<Place>, others: &[Place]) -> Vec<Place> {
 }
 
 impl Studio {
+    pub fn begin(&mut self) {
+        self.heights = self.looks.iter().map(|look| look.height).collect();
+        self.second_loads.clear();
+    }
+
+    pub fn height_in(&self, look: usize) -> u32 {
+        let height = self.heights.get(look).copied();
+        height
+            .or_else(|| self.looks.get(look).map(|look| look.height))
+            .unwrap_or_default()
+    }
+
     pub fn compare(&mut self, job: &Job) -> Result<Compared, Fault> {
+        self.begin();
         let mut compared = match (job.screen.before, job.screen.after) {
             (true, true) => self.compare_both(job),
             (true, false) => self.take_alone(job, Build::Before),
@@ -248,23 +269,34 @@ impl Studio {
             .looks
             .iter()
             .any(|seen| !matches!(seen, Seen::Unfit(_)));
-        if !job.screen.hover.0 || !is_whole {
-            return Ok(compared);
+        if job.screen.hover.0 && is_whole {
+            match (job.screen.before, job.screen.after) {
+                (true, true) => {
+                    let under = self.hovers_compared(job)?;
+                    compared.hovers.facts.clone_from(&compared.facts.after);
+                    compared.hovers.looks = under.looks;
+                    compared.pointed = under.pointed;
+                }
+                (false, true) => {
+                    compared.hovers = self.hovers_alone(job, Build::After)?;
+                    compared.hovers.name_the_build(Builds::After);
+                }
+                (true | false, false) => {}
+            }
         }
-        match (job.screen.before, job.screen.after) {
-            (true, true) => {
-                let under = self.hovers_compared(job)?;
-                compared.hovers.facts.clone_from(&compared.facts.after);
-                compared.hovers.looks = under.looks;
-                compared.pointed = under.pointed;
-            }
-            (false, true) => {
-                compared.hovers = self.hovers_alone(job, Build::After)?;
-                compared.hovers.name_the_build(Builds::After);
-            }
-            (true | false, false) => {}
+        for left in mem::take(&mut self.second_loads) {
+            self.close(left.opened.before.page, Build::Before)?;
+            self.close(left.opened.after.page, Build::After)?;
         }
         Ok(compared)
+    }
+
+    pub fn second_load_in(&mut self, look: usize) -> Option<Sides<Opened>> {
+        let at = self
+            .second_loads
+            .iter()
+            .position(|kept| kept.look == look)?;
+        Some(self.second_loads.remove(at).opened)
     }
 
     pub fn visit(&self, job: &Job, build: Build) -> Visit {
@@ -351,10 +383,11 @@ impl Studio {
     ) -> Result<Result<Page, Reason>, Fault> {
         let fault = build.page_fault();
         let visit = self.visit(job, build);
+        let height = self.height_in(look);
         let Some(look) = self.looks.get(look) else {
             return Ok(Err(Reason::NoPicture));
         };
-        let page = match self.camera.opened(&visit, look) {
+        let page = match self.camera.opened(&visit, (look, height)) {
             Err(page::Failure::NoPage(_)) => return Ok(Err(Reason::NoPage)),
             opened => opened.map_err(&fault)?,
         };
@@ -369,42 +402,64 @@ impl Studio {
         self.camera.close(page).map_err(build.page_fault())
     }
 
-    fn at_rest(&mut self, pages: Vec<(Build, Page)>, look: usize) -> Result<Vec<Opened>, Fault> {
-        let mut restings = Vec::new();
-        let mut next = Instant::now();
-        for (build, page) in &pages {
+    pub fn rested(&mut self, pages: &[(Build, &Page)], look: usize) -> Result<Vec<bool>, Fault> {
+        let from = self.height_in(look);
+        let Some(dressed) = self.looks.get(look).cloned() else {
+            return Ok(Vec::new());
+        };
+        let mut fitted = Vec::new();
+        for (build, page) in pages {
             self.camera.rest(page).map_err(build.page_fault())?;
-            next = Instant::now() + BETWEEN_PICTURES;
-            restings.push(Resting::begun_with(self.take((*build, page), look)?));
+            let fit = self.camera.fitted(page, (&dressed, from));
+            fitted.push(fit.map_err(build.page_fault())?);
         }
-        while restings.iter().any(|resting| !resting.is_over()) {
-            for (resting, (build, page)) in restings.iter_mut().zip(&pages) {
-                let waited = self.camera.wait_until(next);
-                waited.map_err(build.page_fault())?;
-                if !resting.is_over() {
-                    resting.add(self.take((*build, page), look)?);
-                }
+        let ending = fitted.iter().filter(|fit| fit.ends_in_it);
+        let Some(height) = ending.map(|fit| fit.height).max() else {
+            return Ok(pages.iter().map(|_| true).collect());
+        };
+        for ((build, page), fit) in pages.iter().zip(&fitted) {
+            if fit.ends_in_it && fit.height < height {
+                let lower = self.camera.heighten(page, (&dressed, height));
+                lower
+                    .and_then(|()| self.camera.rest(page))
+                    .map_err(build.page_fault())?;
             }
-            next = Instant::now() + BETWEEN_PICTURES;
         }
-        let taken = restings.into_iter().map(Resting::picture).zip(pages);
-        taken
-            .map(|(taken, (build, page))| {
-                Ok(Opened {
-                    page,
-                    picture: Picture::read(&taken.bytes).map_err(build.picture_fault())?,
-                    bytes: taken.bytes,
-                    is_too_high: taken.is_too_high,
-                })
-            })
-            .collect()
+        if let Some(kept) = self.heights.get_mut(look) {
+            *kept = height;
+        }
+        Ok(fitted.iter().map(|fit| !fit.ends_in_it).collect())
     }
 
-    fn take(&mut self, (build, page): (Build, &Page), look: usize) -> Result<Taken, Fault> {
+    fn at_rest(&mut self, pages: Vec<(Build, Page)>, look: usize) -> Result<Vec<Opened>, Fault> {
+        let shown = pages.iter().map(|(build, page)| (*build, page));
+        let too_high = self.rested(&shown.collect::<Vec<_>>(), look)?;
+        let mut opened = Vec::new();
+        for ((build, page), too_high) in pages.into_iter().zip(too_high) {
+            let taken = self.take((build, &page), (look, too_high))?;
+            opened.push(Opened {
+                picture: Picture::read(&taken.bytes).map_err(build.picture_fault())?,
+                page,
+                bytes: taken.bytes,
+                is_too_high: taken.is_too_high,
+            });
+        }
+        Ok(opened)
+    }
+
+    fn take(
+        &mut self,
+        (build, page): (Build, &Page),
+        (look, too_high): (usize, bool),
+    ) -> Result<Taken, Fault> {
         let no_look = || page::Failure::Script("there is no such look".to_string());
         let look = self.looks.get(look).ok_or_else(no_look);
         let taken = look.and_then(|look| self.camera.picture(page, look));
-        taken.map_err(build.page_fault())
+        let taken = taken.map_err(build.page_fault())?;
+        Ok(Taken {
+            is_too_high: taken.is_too_high || too_high,
+            ..taken
+        })
     }
 
     fn open_at_rest(
@@ -420,60 +475,82 @@ impl Studio {
         Ok(opened.pop().ok_or(Reason::NoPicture))
     }
 
-    fn first_load(&mut self, job: &Job, build: Build) -> Result<First, page::Failure> {
-        let visit = self.visit(job, build);
-        let Some(look) = self.looks.first() else {
-            return Ok(First::Unfit(Reason::NoPicture));
-        };
-        let page = match self.camera.opened(&visit, look) {
-            Err(page::Failure::NoPage(_)) => return Ok(First::Unfit(Reason::NoPage)),
-            opened => opened?,
-        };
-        if let Some(reason) = self.camera.status_of(&page).and_then(reason_of_the_status) {
-            self.camera.close(page)?;
-            return Ok(First::Unfit(reason));
+    fn reason_of(
+        &mut self,
+        opened: Result<Page, Reason>,
+        build: Build,
+    ) -> Result<Option<Reason>, Fault> {
+        match opened {
+            Ok(page) => self.close(page, build).map(|()| None),
+            Err(reason) => Ok(Some(reason)),
         }
+    }
+
+    fn dressed_in(&mut self, pages: &Sides<Page>, look: usize) -> Result<(), Fault> {
+        let height = self.height_in(look);
+        let Some(dressed) = self.looks.get(look).cloned() else {
+            return Ok(());
+        };
+        for (build, page) in [(Build::Before, &pages.before), (Build::After, &pages.after)] {
+            let window = (&dressed, height);
+            self.camera
+                .dress(page, window)
+                .map_err(build.page_fault())?;
+        }
+        Ok(())
+    }
+
+    fn first_pictures(&mut self, pages: &Sides<Page>) -> Result<Vec<Sides<Taken>>, Fault> {
         let mut taken = Vec::new();
-        for (number, look) in self.looks.iter().enumerate() {
-            if number > 0 {
-                self.camera.dress(&page, look)?;
+        for look in 0..self.looks.len() {
+            if look > 0 {
+                self.dressed_in(pages, look)?;
             }
-            self.camera.rest(&page)?;
-            taken.push(self.camera.picture(&page, look)?);
+            let shown = [(Build::Before, &pages.before), (Build::After, &pages.after)];
+            let too_high = self.rested(&shown, look)?;
+            let too_high = |build: usize| too_high.get(build).copied().unwrap_or_default();
+            taken.push(Sides {
+                before: self.take(shown[0], (look, too_high(0)))?,
+                after: self.take(shown[1], (look, too_high(1)))?,
+            });
         }
-        let facts = self.camera.facts(&page, &visit)?;
-        self.camera.close(page)?;
-        Ok(First::Loaded { facts, taken })
+        Ok(taken)
     }
 
     fn compare_both(&mut self, job: &Job) -> Result<Compared, Fault> {
-        let before = self.first_load(job, Build::Before);
-        let before = before.map_err(Build::Before.page_fault())?;
-        let after = self.first_load(job, Build::After);
-        let after = after.map_err(Build::After.page_fault())?;
-        let mut facts = Sides::default();
-        let mut looks = Vec::new();
-        match (before, after) {
-            (
-                First::Loaded {
-                    facts: facts_before,
-                    taken: before,
-                },
-                First::Loaded {
-                    facts: facts_after,
-                    taken: after,
-                },
-            ) => {
-                facts.before = Some(facts_before);
-                facts.after = Some(facts_after);
-                for (look, (before, after)) in before.into_iter().zip(after).enumerate() {
-                    looks.push(self.compare_the_first((job, look), &Sides { before, after })?);
-                }
-            }
+        let before = self.open((job, 0), Build::Before)?;
+        let after = self.open((job, 0), Build::After)?;
+        let pages = match (before, after) {
+            (Ok(before), Ok(after)) => Sides { before, after },
             (before, after) => {
-                let unfit = unfit_of_the_loads(&before, &after);
-                looks.extend(self.looks.iter().map(|_| Seen::Unfit(unfit.clone())));
+                let before = self.reason_of(before, Build::Before)?;
+                let after = self.reason_of(after, Build::After)?;
+                let unfit = unfit_of_the_loads(before, after);
+                let looks = self.looks.iter().map(|_| Seen::Unfit(unfit.clone()));
+                return Ok(Compared::at_rest(
+                    (job.number, Sides::default()),
+                    looks.collect(),
+                ));
             }
+        };
+        let taken = self.first_pictures(&pages)?;
+        let mut facts = Sides::default();
+        for (build, page, kept) in [
+            (Build::Before, &pages.before, &mut facts.before),
+            (Build::After, &pages.after, &mut facts.after),
+        ] {
+            let visit = self.visit(job, build);
+            *kept = Some(
+                self.camera
+                    .facts(page, &visit)
+                    .map_err(build.page_fault())?,
+            );
+        }
+        self.close(pages.before, Build::Before)?;
+        self.close(pages.after, Build::After)?;
+        let mut looks = Vec::new();
+        for (look, taken) in taken.iter().enumerate() {
+            looks.push(self.compare_the_first((job, look), taken)?);
         }
         Ok(Compared::at_rest((job.number, facts), looks))
     }
@@ -541,8 +618,15 @@ impl Studio {
                 ),
             )?,
         };
-        self.close(before.page, Build::Before)?;
-        self.close(after.page, Build::After)?;
+        let (job, look) = of;
+        let is_hovered = self.looks.get(look).is_some_and(|look| !look.touch);
+        if job.screen.hover.0 && is_hovered && !matches!(seen, Seen::Unfit(_)) {
+            let opened = Sides { before, after };
+            self.second_loads.push(SecondLoad { look, opened });
+        } else {
+            self.close(before.page, Build::Before)?;
+            self.close(after.page, Build::After)?;
+        }
         Ok(seen)
     }
 
@@ -693,12 +777,7 @@ fn reason_of_the_status(status: u32) -> Option<Reason> {
     (status >= FIRST_STATUS_OF_A_FAULT).then_some(Reason::Status { status })
 }
 
-fn unfit_of_the_loads(before: &First, after: &First) -> Vec<Unfit> {
-    let reason_of = |first: &First| match first {
-        First::Unfit(reason) => Some(*reason),
-        First::Loaded { .. } => None,
-    };
-    let (before, after) = (reason_of(before), reason_of(after));
+fn unfit_of_the_loads(before: Option<Reason>, after: Option<Reason>) -> Vec<Unfit> {
     if before == after {
         let of_both = |reason| Unfit {
             build: Builds::Both,

@@ -326,13 +326,72 @@ fn a_layer_that_a_script_draws_in_the_next_frame_is_taken() {
     assert!(shown);
 }
 
+fn layer_after(late: u32) -> String {
+    format!(
+        "let timer; opens.addEventListener('pointerenter', () => {{ timer = setTimeout(() => {{ layer.style.display = 'block' }}, {late}) }}); opens.addEventListener('pointerleave', () => {{ clearTimeout(timer); layer.style.display = 'none' }})"
+    )
+}
+
 #[test]
-fn a_layer_that_a_timer_draws_is_not_waited_for() {
-    let shown = layer_under_the_pointer(
-        "hovers-timer",
-        "let timer; opens.addEventListener('pointerenter', () => { timer = setTimeout(() => { layer.style.display = 'block' }, 1000) }); opens.addEventListener('pointerleave', () => { clearTimeout(timer); layer.style.display = 'none' })",
+fn a_layer_that_a_timer_draws_in_half_a_second_is_taken() {
+    assert!(layer_under_the_pointer("hovers-timer", &layer_after(500)));
+}
+
+#[test]
+fn a_layer_that_a_timer_draws_in_four_seconds_is_not_waited_for() {
+    assert!(!layer_under_the_pointer(
+        "hovers-timer-late",
+        &layer_after(4000)
+    ));
+}
+
+#[test]
+fn a_color_that_changes_over_ten_seconds_is_taken_at_its_end() {
+    let drawn = Drawing::of_body(
+        "<style>a { display: block; width: 100px; height: 40px; background: rgb(0, 0, 0); transition: background-color 10s linear } a:hover { background: rgb(0, 0, 255) }</style><a href=/x></a>",
+    )
+    .drawn("hovers-long-transition");
+    assert_eq!(drawn.under_the_pointer(0).at(50, 20), BLUE);
+}
+
+#[test]
+fn a_tip_that_a_timer_takes_away_is_gone_before_the_next_kind() {
+    let drawn = Drawing::of_body(
+        "<style>a, button { all: unset; display: inline-block; width: 80px; height: 30px } button { width: 90px } .tip { position: fixed; top: 100px; left: 0; width: 60px; height: 20px; background: rgb(0, 0, 255) }</style><a href=/1 id=tipped>One</a> <button>Two</button><script>let tip; tipped.addEventListener('mouseenter', () => { tip = document.createElement('div'); tip.className = 'tip'; document.body.append(tip) }); tipped.addEventListener('mouseleave', () => { const leaving = tip; setTimeout(() => leaving.remove(), 300) })</script>",
+    )
+    .drawn("hovers-tip-of-a-timer");
+    assert_eq!(drawn.texts(), ["One", "Two"]);
+    let blue = [0, 0, 255];
+    assert!(drawn.under_the_pointer(0).has(blue));
+    assert!(!drawn.under_the_pointer(1).has(blue));
+}
+
+#[test]
+fn a_banner_that_turns_every_three_seconds_names_the_later_kinds_as_not_hovered() {
+    let drawn = Drawing::of_body(
+        "<style>a, button, span { all: unset; display: inline-block; width: 80px; height: 20px } button { width: 90px } span { width: 100px }</style><a href=/1>One</a> <button>Two</button> <span role=button>Three</span><p id=banner>0</p><script>let turns = 0; setInterval(() => { turns += 1; banner.textContent = turns }, 3000)</script>",
+    )
+    .drawn("hovers-banner");
+    assert_eq!(drawn.texts(), ["One"]);
+    assert_eq!(
+        drawn.reasons(),
+        [
+            ("Two".to_string(), "page changed".to_string()),
+            ("Three".to_string(), "page changed".to_string())
+        ]
     );
-    assert!(!shown);
+}
+
+#[test]
+fn a_request_that_a_timer_begins_under_the_pointer_is_waited_for() {
+    let app = App::that_answers(|asked| match asked.path() {
+        "/word" => Answer::text("word").after(400),
+        _ => Answer::page(
+            "<style>button { all: unset; display: block; width: 80px; height: 30px } #said { width: 100px; height: 20px } #said.told { background: rgb(0, 0, 255) }</style><button id=asks>Go</button><div id=said></div><script>asks.addEventListener('mouseenter', () => setTimeout(async () => { const answer = await fetch('/word'); said.textContent = await answer.text(); said.className = 'told' }, 1200)); asks.addEventListener('mouseleave', () => { said.className = '' })</script>",
+        ),
+    });
+    let drawn = Drawing::of(app).drawn("hovers-request-of-a-timer");
+    assert_eq!(drawn.under_the_pointer(0).at(90, 40), BLUE);
 }
 
 fn app_with_a_request_that_does_not_end(body: String) -> App {

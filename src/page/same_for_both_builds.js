@@ -1,6 +1,6 @@
 ((startOfTheRun) => {
   const loadedAt = performance.now();
-  const now = () => Math.floor(startOfTheRun + performance.now() - loadedAt);
+  const now = () => startOfTheRun + Math.round(performance.now() - loadedAt);
 
   const TrueDate = Date;
   const DateOfTheRun = new Proxy(TrueDate, {

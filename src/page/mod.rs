@@ -15,12 +15,12 @@ use crate::engine::pipe::{self, Asking, Engine, Inbox, Line, Nothing, Start};
 use crate::engine::traffic::Traffic;
 use crate::hover::{Change, Middle, Pressable};
 use crate::place::Place;
-use crate::request::{Cookie, Look, Scheme};
+use crate::request::{Cookie, LARGEST_SIDE, Look, Scheme};
 use questions::{
     Attach, Capture, Clip, Context, Document, Evaluate, EvaluateToObjects, Evaluated, Feature,
     ForcedState, Group, Held, KeptCookie, KeptCookies, Media, Metrics, Navigate, Navigated,
     NewContext, NewScript, NewTarget, NewWorld, NoParams, Node, NodeOf, Properties, PropertiesOf,
-    Session, Shot, Target, Touch, World,
+    Session, Shot, Target, TimeOfThePage, Touch, World,
 };
 
 const READER: &str = include_str!("reader.js");
@@ -32,6 +32,16 @@ const PLACE_OF_THE_WINDOW: (u32, u32) = (200, 200);
 const SAME_FOR_BOTH_BUILDS: &str = include_str!("same_for_both_builds.js");
 
 const LONGEST_UNREST: Duration = Duration::from_secs(5);
+
+const LEAST_TIME_OF_A_GRANT: Duration = Duration::from_millis(250);
+
+const TIME_AFTER_A_CHANGE: u32 = 5_000;
+
+const TIME_OF_A_ROUND: u32 = 1_000;
+
+const TIME_OF_A_HOVER: u32 = 1_000;
+
+const MOST_ROUNDS: usize = 10;
 
 const BEFORE_ANOTHER_TRY: Duration = Duration::from_millis(50);
 
@@ -105,7 +115,52 @@ pub struct Hovered {
 #[derive(Deserialize)]
 struct Stilled {
     height: u32,
+    window: u32,
     is_too_high: bool,
+}
+
+#[derive(Deserialize)]
+struct Measured {
+    foot: u32,
+    below: bool,
+    scrolls: bool,
+    earlier_fits: bool,
+}
+
+impl Measured {
+    fn fits(&self) -> bool {
+        !self.below && !self.scrolls
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Fitted {
+    pub height: u32,
+    pub ends_in_it: bool,
+}
+
+impl Fitted {
+    fn at(height: u32) -> Self {
+        Self {
+            height,
+            ends_in_it: true,
+        }
+    }
+}
+
+fn next_height((least, step): (u32, u32), (height, foot): (u32, u32)) -> Option<u32> {
+    let needed = foot.max(height.checked_add(1)?);
+    let steps = needed.saturating_sub(least).div_ceil(step);
+    let next = steps.checked_mul(step)?.checked_add(least)?;
+    (next <= LARGEST_SIDE).then_some(next)
+}
+
+fn policy_of(begun_since: Option<&BTreeSet<String>>) -> &'static str {
+    if begun_since.is_some() {
+        "advance"
+    } else {
+        "pauseIfNetworkFetchesPending"
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -198,7 +253,7 @@ impl Camera {
         self.line.engine.traffic_of(&page.session)
     }
 
-    pub fn opened(&mut self, visit: &Visit, look: &Look) -> Result<Page, Failure> {
+    pub fn opened(&mut self, visit: &Visit, window: (&Look, u32)) -> Result<Page, Failure> {
         let new = NewContext {
             dispose_on_detach: true,
         };
@@ -222,7 +277,7 @@ impl Camera {
             frame: String::new(),
         };
         self.prepare(&page, visit)?;
-        self.dress(&page, look)?;
+        self.dress(&page, window)?;
         match self.load(&mut page, visit) {
             Err(Failure::NoPage(cause)) => {
                 self.close(page)?;
@@ -242,6 +297,7 @@ impl Camera {
             NewScript { source },
         );
         self.ask::<Nothing>(page, script)?;
+        self.hold_the_time(page)?;
         let kept = |cookie: &Cookie| KeptCookie {
             name: cookie.name.clone(),
             value: cookie.value.clone(),
@@ -251,14 +307,18 @@ impl Camera {
         self.tell(page, ("Network.setCookies", KeptCookies { cookies }))
     }
 
-    pub fn dress(&mut self, page: &Page, look: &Look) -> Result<(), Failure> {
+    pub fn heighten(&mut self, page: &Page, (look, height): (&Look, u32)) -> Result<(), Failure> {
         let metrics = Metrics {
             width: look.width,
-            height: look.height,
+            height,
             device_scale_factor: 1,
             mobile: false,
         };
-        self.tell(page, ("Emulation.setDeviceMetricsOverride", metrics))?;
+        self.tell(page, ("Emulation.setDeviceMetricsOverride", metrics))
+    }
+
+    pub fn dress(&mut self, page: &Page, (look, height): (&Look, u32)) -> Result<(), Failure> {
+        self.heighten(page, (look, height))?;
         let touch = Touch {
             enabled: look.touch,
             max_touch_points: 1,
@@ -272,7 +332,11 @@ impl Camera {
             },
         };
         let features = vec![scheme];
-        self.tell(page, ("Emulation.setEmulatedMedia", Media { features }))
+        self.tell(page, ("Emulation.setEmulatedMedia", Media { features }))?;
+        if self.traffic(page).loaded {
+            self.grant(page, (TIME_AFTER_A_CHANGE, None))?;
+        }
+        Ok(())
     }
 
     fn load(&mut self, page: &mut Page, visit: &Visit) -> Result<(), Failure> {
@@ -289,6 +353,7 @@ impl Camera {
             });
         }
         page.frame = navigated.frame_id;
+        self.grant(page, (TIME_AFTER_A_CHANGE, None))?;
         while !self.traffic(page).loaded {
             self.line.hear_until(deadline).map_err(Failure::Engine)?;
         }
@@ -301,11 +366,16 @@ impl Camera {
     }
 
     fn world(&mut self, page: &Page) -> Result<i64, Failure> {
+        if let Some(kept) = self.traffic(page).world() {
+            return Ok(kept);
+        }
         let world = NewWorld {
             frame_id: page.frame.clone(),
             world_name: "screen-renderer".to_string(),
         };
         let world = self.ask::<World>(page, ("Page.createIsolatedWorld", world))?;
+        self.traffic(page)
+            .keep_the_world(world.execution_context_id);
         Ok(world.execution_context_id)
     }
 
@@ -358,13 +428,66 @@ impl Camera {
         Ok(elements.filter_map(|element| element.object_id).collect())
     }
 
+    fn hold_the_time(&mut self, page: &Page) -> Result<(), Failure> {
+        let held = TimeOfThePage {
+            policy: "pause".to_string(),
+            budget: None,
+        };
+        self.tell(page, ("Emulation.setVirtualTimePolicy", held))
+    }
+
+    fn grant(
+        &mut self,
+        page: &Page,
+        (milliseconds, begun_since): (u32, Option<&BTreeSet<String>>),
+    ) -> Result<(), Failure> {
+        let granted = TimeOfThePage {
+            policy: policy_of(begun_since).to_string(),
+            budget: Some(milliseconds),
+        };
+        self.traffic(page).grant(Instant::now());
+        self.tell(page, ("Emulation.setVirtualTimePolicy", granted))
+    }
+
+    fn spent(&mut self, page: &Page, limit: Instant) -> Result<bool, Failure> {
+        let limit = limit.max(Instant::now() + LEAST_TIME_OF_A_GRANT);
+        let mut spent = true;
+        while !self.traffic(page).has_spent_the_grant() {
+            match self.line.hear_until(limit) {
+                Ok(_) => {}
+                Err(pipe::Failure::Late) => {
+                    self.hold_the_time(page)?;
+                    spent = false;
+                    break;
+                }
+                Err(failure) => return Err(Failure::Engine(failure)),
+            }
+        }
+        self.traffic(page).close_the_grant();
+        Ok(spent)
+    }
+
     pub fn rest(&mut self, page: &Page) -> Result<(), Failure> {
-        let limit = Instant::now() + LONGEST_UNREST;
-        loop {
-            let left = limit.saturating_duration_since(Instant::now()).as_millis();
-            match self.evaluated::<bool>(page, &format!("rest({left})")) {
-                Ok(_) if self.traffic(page).is_quiet() || Instant::now() >= limit => return Ok(()),
-                Ok(_) => self.wait_for_the_requests(page, (&BTreeSet::new(), limit))?,
+        let granted_at = self.traffic(page).granted_at();
+        if granted_at.is_none() {
+            self.grant(page, (TIME_AFTER_A_CHANGE, None))?;
+        }
+        let limit = granted_at.unwrap_or_else(Instant::now) + LONGEST_UNREST;
+        if self.spent(page, limit)? {
+            self.rounds(page, (limit, None))?;
+        }
+        Ok(())
+    }
+
+    fn rounds(
+        &mut self,
+        page: &Page,
+        (limit, begun_since): (Instant, Option<&BTreeSet<String>>),
+    ) -> Result<(), Failure> {
+        for _ in 0..MOST_ROUNDS {
+            match self.round(page, (limit, begun_since)) {
+                Ok(true) => {}
+                Ok(false) => return Ok(()),
                 Err(Failure::Engine(pipe::Failure::Refused(_)) | Failure::Script(_))
                     if Instant::now() < limit =>
                 {
@@ -373,6 +496,50 @@ impl Camera {
                 }
                 Err(failure) => return Err(failure),
             }
+        }
+        Ok(())
+    }
+
+    fn round(
+        &mut self,
+        page: &Page,
+        (limit, begun_since): (Instant, Option<&BTreeSet<String>>),
+    ) -> Result<bool, Failure> {
+        self.evaluated::<bool>(page, "beginARound()")?;
+        self.grant(page, (TIME_OF_A_ROUND, begun_since))?;
+        let spent = self.spent(page, limit)?;
+        if let Some(open) = begun_since {
+            self.wait_for_the_requests(page, (open, limit))?;
+        }
+        let changed = self.evaluated::<u32>(page, "changesOfTheRound()")? > 0;
+        Ok(spent && changed)
+    }
+
+    pub fn fitted(&mut self, page: &Page, (look, from): (&Look, u32)) -> Result<Fitted, Failure> {
+        let Some(step) = look.grows else {
+            return Ok(Fitted::at(look.height));
+        };
+        let mut height = from;
+        let mut measured = self.evaluated::<Measured>(page, "measure(true)")?;
+        loop {
+            if measured.fits() {
+                return Ok(Fitted::at(height));
+            }
+            let Some(next) = next_height((look.height, step), (height, measured.foot)) else {
+                return Ok(Fitted {
+                    height,
+                    ends_in_it: false,
+                });
+            };
+            self.heighten(page, (look, next))?;
+            self.rest(page)?;
+            let after = self.evaluated::<Measured>(page, "measure(false)")?;
+            if after.earlier_fits && !measured.scrolls {
+                self.heighten(page, (look, height))?;
+                self.rest(page)?;
+                return Ok(Fitted::at(height));
+            }
+            (height, measured) = (next, after);
         }
     }
 
@@ -393,6 +560,11 @@ impl Camera {
 
     pub fn picture(&mut self, page: &Page, look: &Look) -> Result<Taken, Failure> {
         let stilled = self.evaluated::<Stilled>(page, "still()")?;
+        let height = if look.grows.is_some() {
+            stilled.window
+        } else {
+            stilled.height
+        };
         let capture = Capture {
             format: "png".to_string(),
             optimize_for_speed: true,
@@ -400,7 +572,7 @@ impl Camera {
                 x: 0,
                 y: 0,
                 width: look.width,
-                height: stilled.height,
+                height,
                 scale: 1,
             },
         };
@@ -512,8 +684,13 @@ impl Camera {
     ) -> Result<(), Failure> {
         let limit = Instant::now() + LONGEST_UNREST;
         self.evaluated::<bool>(page, call)?;
+        self.grant(page, (TIME_OF_A_HOVER, Some(open)))?;
+        let spent = self.spent(page, limit)?;
         self.wait_for_the_requests(page, (open, limit))?;
-        self.evaluated::<bool>(page, "settle()").map(|_| ())
+        if spent {
+            self.rounds(page, (limit, Some(open)))?;
+        }
+        Ok(())
     }
 
     pub fn changes_under(&mut self, page: &Page, pressable: usize) -> Result<Vec<Change>, Failure> {
@@ -531,5 +708,36 @@ impl Camera {
         };
         let closed = self.ask_the_engine::<Nothing>("Target.disposeBrowserContext", context);
         closed.map(|Nothing {}| ())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{next_height, policy_of};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn the_next_height_is_the_lowest_whole_step_that_holds_the_foot() {
+        let grows = (768, 512);
+        assert_eq!(next_height(grows, (768, 2000)), Some(2304));
+        assert_eq!(next_height(grows, (768, 1280)), Some(1280));
+        assert_eq!(next_height(grows, (768, 1281)), Some(1792));
+        assert_eq!(next_height(grows, (1280, 0)), Some(1792));
+        assert_eq!(next_height(grows, (15_616, 16_100)), Some(16_128));
+    }
+
+    #[test]
+    fn no_height_is_next_above_the_largest_side() {
+        assert_eq!(next_height((768, 512), (768, 20_000)), None);
+        assert_eq!(next_height((768, 512), (16_128, 0)), None);
+        assert_eq!(next_height((16_383, 1), (16_383, 0)), Some(16_384));
+        assert_eq!(next_height((16_384, 1), (16_384, 0)), None);
+        assert_eq!(next_height((1, 1), (u32::MAX, 0)), None);
+    }
+
+    #[test]
+    fn the_time_stands_still_for_requests_except_during_a_hover() {
+        assert_eq!(policy_of(None), "pauseIfNetworkFetchesPending");
+        assert_eq!(policy_of(Some(&BTreeSet::new())), "advance");
     }
 }

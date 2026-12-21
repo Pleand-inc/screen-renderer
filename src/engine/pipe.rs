@@ -18,7 +18,7 @@ const PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT: &str =
 
 const FLAGS: [&str; 16] = [
     "--remote-debugging-pipe",
-    "--disable-frame-rate-limit",
+    "--run-all-compositor-stages-before-draw",
     "--no-first-run",
     "--hide-scrollbars",
     "--mute-audio",

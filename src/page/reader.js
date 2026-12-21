@@ -36,34 +36,53 @@
     height: Math.round(height),
   });
 
-  function whenNothingMoves(longest) {
-    return new Promise((resolve) => {
-      let quiet = setTimeout(done, 100);
-      const limit = setTimeout(done, longest);
-      const observer = new MutationObserver(() => {
-        clearTimeout(quiet);
-        quiet = setTimeout(done, 100);
-      });
-      function done() {
-        observer.disconnect();
-        clearTimeout(quiet);
-        clearTimeout(limit);
-        resolve(true);
+  let round;
+  let watching;
+
+  function noteTheRound(records) {
+    for (const record of records) {
+      if (record.type === "childList") {
+        round.added += 1;
+        continue;
       }
-      observer.observe(document, {
-        attributes: true,
-        characterData: true,
-        childList: true,
-        subtree: true,
-      });
-    });
+      const { target, attributeNamespace, attributeName, oldValue } = record;
+      const values = round.firsts.get(target) ?? new Map();
+      const key = `${attributeNamespace} ${attributeName}`;
+      if (!values.has(key))
+        values.set(key, { namespace: attributeNamespace, name: attributeName, oldValue });
+      round.firsts.set(target, values);
+    }
   }
 
-  async function rest(longest) {
-    const begun = performance.now();
-    const late = new Promise((resolve) => setTimeout(resolve, longest));
-    await Promise.race([document.fonts.ready, late]);
-    return whenNothingMoves(Math.max(0, begun + longest - performance.now()));
+  function valueNow(target, { namespace, name }) {
+    return name === null ? target.data : target.getAttributeNS(namespace, name);
+  }
+
+  function beginARound() {
+    endTheAnimations();
+    watching?.disconnect();
+    round = { added: 0, firsts: new Map() };
+    watching = new MutationObserver(noteTheRound);
+    watching.observe(document, {
+      attributes: true,
+      attributeOldValue: true,
+      characterData: true,
+      characterDataOldValue: true,
+      childList: true,
+      subtree: true,
+    });
+    return new Promise((resolve) => requestAnimationFrame(() => resolve(true)));
+  }
+
+  function changesOfTheRound() {
+    if (round === undefined) return 1;
+    noteTheRound(watching.takeRecords());
+    watching.disconnect();
+    let changes = round.added;
+    for (const [target, values] of round.firsts)
+      for (const value of values.values())
+        if (valueNow(target, value) !== value.oldValue) changes += 1;
+    return changes;
   }
 
   function endTheAnimations() {
@@ -104,7 +123,54 @@
     const foot = feet.reduce((most, one) => Math.max(most, one), 1);
     return {
       height: Math.min(innerHeight, Math.ceil(foot)),
+      window: innerHeight,
       is_too_high: elements.some(scrollsInTheWindow),
+    };
+  }
+
+  let below = new Map();
+  let withTheWindow = new WeakSet();
+
+  const isShown = (element) => element.checkVisibility({ visibilityProperty: true });
+
+  function* drawnFeet() {
+    for (const element of document.querySelectorAll("*"))
+      if (element.childElementCount === 0 && isShown(element)) {
+        const { width, height, bottom } = element.getBoundingClientRect();
+        if (width > 0 && height > 0) yield [element, bottom];
+      }
+    const texts = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode())
+      if (text.data.trim() !== "" && text.parentElement !== null && isShown(text.parentElement)) {
+        range.selectNodeContents(text);
+        const { width, height, bottom } = range.getBoundingClientRect();
+        if (width > 0 && height > 0) yield [text, bottom];
+      }
+  }
+
+  function measure(first) {
+    if (first) {
+      below = new Map();
+      withTheWindow = new WeakSet();
+    }
+    const now = new Map();
+    for (const [drawn, bottom] of drawnFeet()) {
+      const past = Math.round(bottom) - innerHeight;
+      if (past > 0) now.set(drawn, past);
+    }
+    let earlierFits = below.size > 0;
+    for (const [drawn, past] of below)
+      if (now.get(drawn) === past) withTheWindow.add(drawn);
+      else earlierFits = false;
+    for (const drawn of [...now.keys()]) if (withTheWindow.has(drawn)) now.delete(drawn);
+    below = now;
+    const lowest = [...now.values()].reduce((most, one) => Math.max(most, one), 0);
+    return {
+      foot: now.size === 0 ? 0 : innerHeight + lowest,
+      below: now.size > 0,
+      scrolls: [...document.querySelectorAll("*")].some(scrollsInTheWindow),
+      earlier_fits: earlierFits,
     };
   }
 
@@ -361,16 +427,6 @@
     return { is_covered: !pressed[index].contains(middleOf(index).shown) };
   }
 
-  const frame = () =>
-    new Promise((resolve) =>
-      requestAnimationFrame(() => setTimeout(() => resolve(true))),
-    );
-
-  function settle() {
-    endTheAnimations();
-    return frame();
-  }
-
   function chainToHover(index) {
     const { at, shown } = middleOf(index);
     const chain = [];
@@ -413,7 +469,8 @@
     toEach("mouseenter");
     toTheElement("pointermove");
     toTheElement("mousemove");
-    return settle();
+    endTheAnimations();
+    return true;
   }
 
   function leave() {
@@ -430,7 +487,8 @@
     toTheElement("mouseout");
     toEach("mouseleave");
     hovered = undefined;
-    return settle();
+    endTheAnimations();
+    return true;
   }
 
   const parts = [null, "::before", "::after"];
@@ -460,6 +518,8 @@
 
   function rowOf(element, part) {
     const styles = getComputedStyle(element, part);
+    const isDrawn = () => styles.content !== "none" && styles.display !== "none";
+    if (part !== null && !isDrawn()) return undefined;
     const values = held.names.map((name) => valueOf(styles, name));
     if (part === null) {
       const { left, top, width, height } = rounded(
@@ -468,8 +528,6 @@
       const drawn = element.localName === "canvas" ? drawnOn(element) : "";
       return { box: [left, top, width, height], cells: [textIn(element), ...values, drawn] };
     }
-    if (styles.content === "none" || styles.display === "none")
-      return undefined;
     return {
       size: `${styles.width} ${styles.height}`,
       cells: [styles.content, ...values, ""],
@@ -557,8 +615,10 @@
   }
 
   return {
-    rest,
+    beginARound,
+    changesOfTheRound,
     still,
+    measure,
     facts,
     elements,
     places: (asked) => asked.map(placesOfWords),
@@ -569,7 +629,6 @@
     chainToHover,
     enter,
     leave,
-    settle,
     holdTheRest,
     changesUnder,
     differsFromTheRest,
