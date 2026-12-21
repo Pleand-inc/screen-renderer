@@ -1,0 +1,6 @@
+{
+  "$schema": "./code-checks/node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "sortImports": true,
+  "ignorePatterns": ["**/*.md", "code-checks", "spec-units", "target"]
+}

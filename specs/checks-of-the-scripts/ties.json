@@ -1,0 +1,233 @@
+[
+  {
+    "requirement": "The scripts are TypeScript and the repository holds no JavaScript",
+    "scenario": "The files that git tracks",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "git_tracks_the_scripts_as_typescript_and_no_javascript"
+  },
+  {
+    "requirement": "The build takes the types out of a script",
+    "scenario": "An annotation and a type parameter",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "an_annotation_and_a_type_parameter_are_taken_out"
+  },
+  {
+    "requirement": "The build takes the types out of a script",
+    "scenario": "A declaration that leaves no statement",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "a_declaration_leaves_no_statement"
+  },
+  {
+    "requirement": "The build takes the types out of a script",
+    "scenario": "A type inside a value",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "a_type_inside_a_value_is_taken_out"
+  },
+  {
+    "requirement": "The build takes the types out of a script",
+    "scenario": "The programs that the build starts",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "the_build_starts_git_and_no_other_program"
+  },
+  {
+    "requirement": "A script that cannot run is refused by the build",
+    "scenario": "A text that is no TypeScript",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "a_text_that_is_no_typescript_ends_the_build_with_the_name_of_its_file"
+  },
+  {
+    "requirement": "A script that cannot run is refused by the build",
+    "scenario": "A name that is declared twice",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "a_name_that_is_declared_twice_ends_the_build_with_the_name_of_its_file"
+  },
+  {
+    "requirement": "A script that cannot run is refused by the build",
+    "scenario": "A build with such a script",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "a_text_that_is_no_typescript_ends_the_build_with_the_name_of_its_file"
+  },
+  {
+    "requirement": "The engine and macOS get the JavaScript that the build wrote",
+    "scenario": "The folder of the build",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "the_javascript_is_in_the_folder_of_the_build_and_not_beside_the_source"
+  },
+  {
+    "requirement": "The engine and macOS get the JavaScript that the build wrote",
+    "scenario": "The text in the binary",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "the_binary_holds_the_built_text_of_the_scripts_of_the_page"
+  },
+  {
+    "requirement": "The engine and macOS get the JavaScript that the build wrote",
+    "scenario": "The script that reads a page",
+    "kind": "test",
+    "path": "tests/screens/materials.rs",
+    "name": "the_text_of_a_field_is_its_value_or_its_placeholder"
+  },
+  {
+    "requirement": "The engine and macOS get the JavaScript that the build wrote",
+    "scenario": "The script that gives both builds the same clock",
+    "kind": "test",
+    "path": "tests/screens/pictures.rs",
+    "name": "both_builds_see_the_same_clock_and_the_same_chance"
+  },
+  {
+    "requirement": "The engine and macOS get the JavaScript that the build wrote",
+    "scenario": "The script of the test on macOS",
+    "kind": "test",
+    "path": "tests/screens/engine.rs",
+    "name": "no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_taken"
+  },
+  {
+    "requirement": "A changed script reaches the next build",
+    "scenario": "The files that cargo watches",
+    "kind": "test",
+    "path": "tests/scripts/build.rs",
+    "name": "each_script_is_a_file_that_runs_the_build_again"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "The settings of the lint",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "the_lint_takes_the_settings_of_code_checks_and_no_other"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "Another settings file or a line that turns a rule off",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "no_other_file_and_no_line_changes_the_lint"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "A file of an ignored folder",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_file_of_an_ignored_folder_is_not_reported"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "A fault that a rule of the plugin `code-checks` reports",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_comment_of_a_script_is_reported"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "A fault that a rule which reads types reports",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_property_of_a_value_without_a_type_is_reported"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "A file outside the folders of the scripts",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_comment_of_a_file_outside_the_folders_of_the_scripts_is_reported"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "A warning",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_warning_fails_the_lint"
+  },
+  {
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "scenario": "The files of the branch",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "the_files_of_the_branch_pass_each_check"
+  },
+  {
+    "requirement": "The format of the scripts is that of `code-checks`",
+    "scenario": "The settings of the format",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "the_format_has_the_options_of_code_checks_and_leaves_out_three_more_folders"
+  },
+  {
+    "requirement": "The format of the scripts is that of `code-checks`",
+    "scenario": "The folders that the format leaves out",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "the_format_has_the_options_of_code_checks_and_leaves_out_three_more_folders"
+  },
+  {
+    "requirement": "The format of the scripts is that of `code-checks`",
+    "scenario": "A script with another format",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_script_with_another_format_is_named"
+  },
+  {
+    "requirement": "The format of the scripts is that of `code-checks`",
+    "scenario": "The files of the branch",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "the_files_of_the_branch_pass_each_check"
+  },
+  {
+    "requirement": "The types of the scripts are checked",
+    "scenario": "The settings of the type check",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "the_type_check_is_strict_and_turns_no_option_off"
+  },
+  {
+    "requirement": "The types of the scripts are checked",
+    "scenario": "A value that does not fit its type",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_value_that_does_not_fit_its_type_is_named"
+  },
+  {
+    "requirement": "The types of the scripts are checked",
+    "scenario": "Syntax that leaves code behind when its types are taken out",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "syntax_that_leaves_code_behind_is_named"
+  },
+  {
+    "requirement": "The types of the scripts are checked",
+    "scenario": "The files of the branch",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "the_files_of_the_branch_pass_each_check"
+  },
+  {
+    "requirement": "The job of CI fails on a fault that a check of the scripts reports",
+    "scenario": "The steps of the job",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "a_step_of_the_job_runs_each_check_and_a_finding_fails_the_job"
+  },
+  {
+    "requirement": "The job of CI fails on a fault that a check of the scripts reports",
+    "scenario": "What a step may not hold",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "a_step_of_the_job_runs_each_check_and_a_finding_fails_the_job"
+  },
+  {
+    "requirement": "The README lists the checks of the scripts",
+    "scenario": "The rows of the README",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "the_readme_lists_each_check"
+  }
+]
