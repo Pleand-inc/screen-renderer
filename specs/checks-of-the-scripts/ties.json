@@ -98,56 +98,56 @@
     "name": "each_script_is_a_file_that_runs_the_build_again"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "The settings of the lint",
     "kind": "test",
     "path": "tests/scripts/settings.rs",
-    "name": "the_lint_takes_the_settings_of_code_checks_and_no_other"
+    "name": "the_lint_takes_the_settings_of_code_checks_and_turns_on_the_two_rules_on_a_number"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "Another settings file or a line that turns a rule off",
     "kind": "test",
     "path": "tests/scripts/settings.rs",
     "name": "no_other_file_and_no_line_changes_the_lint"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "A file of an ignored folder",
     "kind": "test",
     "path": "tests/scripts/checks.rs",
     "name": "a_file_of_an_ignored_folder_is_not_reported"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "A fault that a rule of the plugin `code-checks` reports",
     "kind": "test",
     "path": "tests/scripts/checks.rs",
     "name": "a_comment_of_a_script_is_reported"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "A fault that a rule which reads types reports",
     "kind": "test",
     "path": "tests/scripts/checks.rs",
     "name": "a_property_of_a_value_without_a_type_is_reported"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "A file outside the folders of the scripts",
     "kind": "test",
     "path": "tests/scripts/checks.rs",
     "name": "a_comment_of_a_file_outside_the_folders_of_the_scripts_is_reported"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "A warning",
     "kind": "test",
     "path": "tests/scripts/checks.rs",
     "name": "a_warning_fails_the_lint"
   },
   {
-    "requirement": "The lint of the scripts takes the settings of `code-checks` and sets no rule of its own",
+    "requirement": "The lint of the scripts takes the settings of `code-checks` and turns two of its rules on",
     "scenario": "The files of the branch",
     "kind": "test",
     "path": "tests/scripts/checks.rs",
@@ -229,5 +229,40 @@
     "kind": "test",
     "path": "tests/scripts/settings.rs",
     "name": "the_readme_lists_each_check"
+  },
+  {
+    "requirement": "The lint reports a number without a kind",
+    "scenario": "A new file with a declared number",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_declared_number_of_a_new_file_is_reported"
+  },
+  {
+    "requirement": "The lint reports a number without a kind",
+    "scenario": "A new file with a schema of a number",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_schema_of_a_number_of_a_new_file_is_reported"
+  },
+  {
+    "requirement": "A script that imports a kind is refused by the type check",
+    "scenario": "A script that imports a kind",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_script_that_imports_a_kind_is_named"
+  },
+  {
+    "requirement": "The three scripts are left out of the rule on a declared number",
+    "scenario": "The files that the settings leave out",
+    "kind": "test",
+    "path": "tests/scripts/settings.rs",
+    "name": "the_three_scripts_alone_are_left_out_of_the_rule_on_a_declared_number"
+  },
+  {
+    "requirement": "The three scripts are left out of the rule on a declared number",
+    "scenario": "A number in each of the three scripts",
+    "kind": "test",
+    "path": "tests/scripts/checks.rs",
+    "name": "a_schema_of_a_number_and_no_declared_number_is_reported_in_the_three_scripts"
   }
 ]
