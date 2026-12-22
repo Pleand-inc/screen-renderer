@@ -96,14 +96,14 @@ The build script names each of the three scripts to cargo as a file whose change
 - **WHEN** what the build script told cargo in the last build is read
 - **THEN** it holds `cargo:rerun-if-changed=` with each of `src/page/reader.ts`, `src/page/same_for_both_builds.ts` and `tests/screens/what-appears.ts`
 
-### Requirement: The lint of the scripts takes the settings of `code-checks` and turns two of its rules on
+### Requirement: The lint of the scripts takes the settings of `code-checks`
 
-`.oxlintrc.json` at the root extends `./code-checks/oxlintrc.json` and ignores `code-checks`, `spec-units` and `target`. Its `rules` turn `code-checks/no-bare-number` and `code-checks/no-schema-of-a-bare-number` on, each as one that fails the lint, and name no other rule. It holds no `plugins`, `jsPlugins` or `categories`. Outside `code-checks/` and `spec-units/`, git tracks no other settings file of Oxlint, and no script holds a line that turns a rule off. `oxlint --deny-warnings`, run at the root with `code-checks/node_modules/.bin` on the path, reads each TypeScript file outside the ignored folders, and ends with a status other than 0 when it reports a finding or a warning.
+`.oxlintrc.json` at the root extends `./code-checks/oxlintrc.json` and ignores `code-checks`, `spec-units` and `target`. Outside its `overrides` it names no rule, and it holds no `plugins`, `jsPlugins` or `categories`: which rules are on is what the settings of `code-checks` say. Outside `code-checks/` and `spec-units/`, git tracks no other settings file of Oxlint, and no script holds a line that turns a rule off. `oxlint --deny-warnings`, run at the root with `code-checks/node_modules/.bin` on the path, reads each TypeScript file outside the ignored folders, and ends with a status other than 0 when it reports a finding or a warning.
 
 #### Scenario: The settings of the lint
 
 - **WHEN** `.oxlintrc.json` is read
-- **THEN** its `extends` is `["./code-checks/oxlintrc.json"]`, its `ignorePatterns` are `code-checks`, `spec-units` and `target`, its `rules` hold `code-checks/no-bare-number` and `code-checks/no-schema-of-a-bare-number` as `error` and no other, and it has no key `plugins`, `jsPlugins` or `categories`
+- **THEN** its `extends` is `["./code-checks/oxlintrc.json"]`, its `ignorePatterns` are `code-checks`, `spec-units` and `target`, and it has no key `rules`, `plugins`, `jsPlugins` or `categories`
 
 #### Scenario: Another settings file or a line that turns a rule off
 
@@ -127,7 +127,7 @@ The build script names each of the three scripts to cargo as a file whose change
 
 #### Scenario: A file outside the folders of the scripts
 
-- **WHEN** a TypeScript file at the root or under `src` holds a line comment and the lint is run
+- **WHEN** a TypeScript file at the root, under `src` or under `tests/scripts` holds a line comment and the lint is run
 - **THEN** it reports the line under `code-checks(no-comments)` and ends with a status other than 0
 
 #### Scenario: A warning
