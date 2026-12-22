@@ -117,7 +117,13 @@ git submodule update --init
 (cd spec-units && cargo build --release --locked)
 ```
 
-`code-checks` holds the checks of the code and `spec-units` the tool that keeps the specs. The commands need Rust 1.100.1, Node 26.15.0 and pnpm 12.26.0.
+`code-checks` holds the checks of the code and `spec-units` the tool that keeps the specs. The commands need Rust 1.100.1, Node 26.15.0 and pnpm 12.26.0. `oxlint`, `oxfmt` and `tsrs` are in `code-checks/node_modules/.bin`, which goes on the path:
+
+```sh
+export PATH="$PWD/code-checks/node_modules/.bin:$PATH"
+```
+
+The scripts that the engine runs, `src/page/*.ts`, are TypeScript. `build.rs` takes their types out, and the binary holds the result.
 
 | Command | What it checks |
 | --- | --- |
@@ -125,6 +131,9 @@ git submodule update --init
 | `node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04` | the workflows |
 | `node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml` | the lint of the code |
 | `cargo fmt --check` | the format of the code |
+| `oxlint --deny-warnings` | the lint of the scripts |
+| `oxfmt --check` | the format of the scripts |
+| `tsrs -p tsconfig.json` | the types of the scripts |
 | `cargo test` | the code, with the engine and small pages of the tests |
 | `spec-units/target/release/spec-units check` | the specs and the open units |
 

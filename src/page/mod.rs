@@ -23,13 +23,18 @@ use questions::{
     Session, Shot, Target, TimeOfThePage, Touch, World,
 };
 
-const READER: &str = include_str!("reader.js");
+const READER: &str = include_str!(concat!(env!("OUT_DIR"), "/reader.js"));
 
 const GROUP_OF_THE_HOVER: &str = "screen-renderer-hover";
 
 const PLACE_OF_THE_WINDOW: (u32, u32) = (200, 200);
 
-const SAME_FOR_BOTH_BUILDS: &str = include_str!("same_for_both_builds.js");
+const SAME_FOR_BOTH_BUILDS: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/same_for_both_builds.js"));
+
+fn calling_the_reader(call: &str) -> String {
+    format!("{READER}window.reader.{call}")
+}
 
 const LONGEST_UNREST: Duration = Duration::from_secs(5);
 
@@ -291,7 +296,10 @@ impl Camera {
     fn prepare(&mut self, page: &Page, visit: &Visit) -> Result<(), Failure> {
         self.tell(page, ("Page.enable", NoParams {}))?;
         self.tell(page, ("Network.enable", NoParams {}))?;
-        let source = format!("{SAME_FOR_BOTH_BUILDS}({})", self.settings.begun_at);
+        let source = format!(
+            "{{ const startOfTheRun = {}; {SAME_FOR_BOTH_BUILDS} }}",
+            self.settings.begun_at
+        );
         let script = (
             "Page.addScriptToEvaluateOnNewDocument",
             NewScript { source },
@@ -399,7 +407,7 @@ impl Camera {
         call: &str,
     ) -> Result<Content, Failure> {
         let evaluate = Evaluate {
-            expression: format!("{}.{call}", READER.trim_end()),
+            expression: calling_the_reader(call),
             context_id: self.world(page)?,
             await_promise: true,
             return_by_value: true,
@@ -410,7 +418,7 @@ impl Camera {
 
     fn elements_given_by(&mut self, page: &Page, call: &str) -> Result<Vec<String>, Failure> {
         let evaluate = EvaluateToObjects {
-            expression: format!("{}.{call}", READER.trim_end()),
+            expression: calling_the_reader(call),
             context_id: self.world(page)?,
             object_group: GROUP_OF_THE_HOVER.to_string(),
         };

@@ -1,0 +1,5 @@
+{
+  "$schema": "./code-checks/node_modules/oxlint/configuration_schema.json",
+  "extends": ["./code-checks/oxlintrc.json"],
+  "ignorePatterns": ["code-checks", "spec-units", "target"]
+}

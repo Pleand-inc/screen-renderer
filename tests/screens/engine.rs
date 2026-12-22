@@ -263,7 +263,7 @@ fn the_engine_listens_on_no_port_and_connects_to_the_two_apps_alone() {
 
 #[cfg(target_os = "macos")]
 fn what_appears_of(pids: &[String]) -> String {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/screens/what-appears.js");
+    let script = concat!(env!("OUT_DIR"), "/what-appears.js");
     let listed = Command::new("osascript")
         .args(["-l", "JavaScript", script])
         .args(pids)
