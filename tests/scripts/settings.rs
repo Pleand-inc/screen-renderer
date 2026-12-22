@@ -24,7 +24,6 @@ struct SettingsOfTheLint {
     _schema: String,
     extends: Vec<String>,
     ignore_patterns: Vec<String>,
-    rules: BTreeMap<String, String>,
     overrides: Vec<FilesLeftOut>,
 }
 
@@ -77,26 +76,11 @@ fn settings_of_the_lint() -> SettingsOfTheLint {
     serde_json::from_str(&text_of(".oxlintrc.json")).unwrap()
 }
 
-fn assert_rules(rules: &BTreeMap<String, String>, expected: &[(&str, &str)]) {
-    let rules = rules
-        .iter()
-        .map(|(rule, level)| (rule.as_str(), level.as_str()))
-        .collect::<Vec<_>>();
-    assert_eq!(rules, expected);
-}
-
 #[test]
-fn the_lint_takes_the_settings_of_code_checks_and_turns_on_the_two_rules_on_a_number() {
+fn the_lint_takes_the_settings_of_code_checks_and_names_no_rule_outside_its_overrides() {
     let settings = settings_of_the_lint();
     assert_eq!(settings.extends, ["./code-checks/oxlintrc.json"]);
     assert_eq!(settings.ignore_patterns, FOLDERS_LEFT_OUT);
-    assert_rules(
-        &settings.rules,
-        &[
-            ("code-checks/no-bare-number", "error"),
-            ("code-checks/no-schema-of-a-bare-number", "error"),
-        ],
-    );
 }
 
 #[test]
@@ -104,10 +88,12 @@ fn the_three_scripts_alone_are_left_out_of_the_rule_on_a_declared_number() {
     let overrides = settings_of_the_lint().overrides;
     assert_eq!(overrides.len(), 1);
     assert_eq!(overrides[0].files, SCRIPTS);
-    assert_rules(
-        &overrides[0].rules,
-        &[("code-checks/no-bare-number", "off")],
-    );
+    let rules = overrides[0]
+        .rules
+        .iter()
+        .map(|(rule, level)| (rule.as_str(), level.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(rules, [("code-checks/no-bare-number", "off")]);
 }
 
 #[test]

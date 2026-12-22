@@ -88,6 +88,10 @@ fn a_comment_of_a_file_outside_the_folders_of_the_scripts_is_reported() {
     for (folder, file) in [
         ("", format!("{SAMPLE}/sample.ts:1")),
         ("src", format!("src/{SAMPLE}/sample.ts:1")),
+        (
+            "tests/scripts",
+            format!("tests/scripts/{SAMPLE}/sample.ts:1"),
+        ),
     ] {
         let _sample = sample_in(folder, "// a comment\nexport const one = 1;\n");
         assert_named(&checked(&LINT), &[&file, "code-checks(no-comments)"]);
