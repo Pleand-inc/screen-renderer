@@ -22,7 +22,8 @@ fn told_with_what_the_engine_was_asked(name: &str, trial: &Trial) -> (Told, Vec<
     let cache = engine_that_notes_what_it_is_asked(&folder);
     let run = ended(comparing(&folder, &trial.request()).env("SCREEN_RENDERER_CACHE", &cache));
     assert_eq!(run.status, Some(0), "{}", run.complained);
-    (Told::read(folder.join("out")), asked_of_the_engine(&folder))
+    let asked = asked_of_the_engine(&folder);
+    (Told::read(folder), asked)
 }
 
 fn pictures_of_the_load_of_the_first_hover(asked: &[String]) -> usize {

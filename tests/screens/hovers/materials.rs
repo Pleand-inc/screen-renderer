@@ -146,7 +146,7 @@ fn a_hover_holds_its_screen_its_element_its_files_and_the_values_that_differ() {
         &hover.pictures.rest,
         &hover.pictures.hover,
     ] {
-        assert!(drawn.folder.join(path).is_file(), "{path}");
+        assert!(drawn.folder().join(path).is_file(), "{path}");
     }
     let files = &drawn.materials.files;
     assert_eq!((files.cuts.files, files.pictures.files), (2, 2));
@@ -414,7 +414,7 @@ fn a_button_that_the_build_after_adds_is_held_among_the_hovers_alone() {
     let elements = hovers.iter().map(|hover| hover.element.tag.as_str());
     assert_eq!(elements.collect::<Vec<_>>(), ["button"]);
     for path in [&hovers[0].cuts.rest, &hovers[0].cuts.hover] {
-        assert!(told.folder.join(path).is_file(), "{path}");
+        assert!(told.folder().join(path).is_file(), "{path}");
     }
 }
 

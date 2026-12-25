@@ -36,7 +36,8 @@ fn the_lent_engine_tells_the_version_that_the_tool_prints() {
     let version = printed
         .lines()
         .find_map(|line| line.strip_prefix("chrome-headless-shell "));
-    let mut lent = Lent::beside(&folder_of("lent-version"));
+    let folder = folder_of("lent-version");
+    let mut lent = Lent::beside(&folder);
     let told = lent.ask::<Version>("Browser.getVersion", "");
     assert_eq!(told.product, format!("HeadlessChrome/{}", version.unwrap()));
 }
@@ -44,7 +45,8 @@ fn the_lent_engine_tells_the_version_that_the_tool_prints() {
 #[test]
 fn a_page_that_is_higher_than_its_window_shows_no_scrollbar() {
     let app = App::of_pages(&[("/", "<div style='height: 4000px'></div>")]);
-    let mut lent = Lent::beside(&folder_of("lent-setting"));
+    let folder = folder_of("lent-setting");
+    let mut lent = Lent::beside(&folder);
     let page = lent.page_at(&app.origin);
     let told = lent.told_by(
         &page,
@@ -147,7 +149,8 @@ fn nothing_appears_is_heard_or_listens_while_a_page_is_used() {
 #[test]
 fn a_page_that_asks_for_a_permission_is_refused() {
     let app = App::of_pages(&[("/", "<p>asks</p>")]);
-    let mut lent = Lent::beside(&folder_of("lent-permissions"));
+    let folder = folder_of("lent-permissions");
+    let mut lent = Lent::beside(&folder);
     let page = lent.page_at(&app.origin);
     let told = lent.told_by(
         &page,
@@ -168,7 +171,7 @@ fn a_lent_engine_that_gets_no_sandbox_ends_the_call_with_the_flag_that_starts_it
     let ended = ended_while_the_input_is_open(
         command(&["engine", "--reach", "127.0.0.1"])
             .env("SCREEN_RENDERER_CACHE", &cache)
-            .env("TMPDIR", &folder),
+            .env("TMPDIR", &*folder),
     );
     assert_eq!(ended.status, Some(1));
     assert!(
@@ -194,7 +197,7 @@ fn the_lent_engine_is_started_without_its_sandbox_only_when_the_call_is_told_to(
         let ended = ended_while_the_input_is_open(
             command(words)
                 .env("SCREEN_RENDERER_CACHE", &cache)
-                .env("TMPDIR", &folder),
+                .env("TMPDIR", &*folder),
         );
         let mut lines = ended.complained.lines();
         let started = lines.find(|line| line.starts_with("started with"));

@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -9,13 +10,18 @@ use std::time::Duration;
 #[derive(Clone, Debug)]
 pub struct Asked {
     pub number: usize,
+    pub times_before: usize,
     pub address: String,
     pub headers: String,
 }
 
+fn path_of(address: &str) -> &str {
+    address.split('?').next().unwrap()
+}
+
 impl Asked {
     pub fn path(&self) -> &str {
-        self.address.split('?').next().unwrap()
+        path_of(&self.address)
     }
 }
 
@@ -82,31 +88,49 @@ pub struct App {
     asked: Receiver<String>,
 }
 
+struct Counted {
+    number: usize,
+    times_before: usize,
+}
+
+struct Asking {
+    path: String,
+    told: Sender<Counted>,
+}
+
 struct Counter {
-    ask: Sender<Sender<usize>>,
+    ask: Sender<Asking>,
 }
 
 impl Counter {
     fn started() -> Self {
-        let (ask, asked) = channel::<Sender<usize>>();
+        let (ask, asked) = channel::<Asking>();
         thread::spawn(move || {
+            let mut times = HashMap::<String, usize>::new();
             for (number, asking) in asked.iter().enumerate() {
-                asking.send(number).unwrap();
+                let times_of_the_path = times.entry(asking.path).or_default();
+                let counted = Counted {
+                    number,
+                    times_before: *times_of_the_path,
+                };
+                *times_of_the_path += 1;
+                asking.told.send(counted).unwrap();
             }
         });
         Self { ask }
     }
 
-    fn next(&self) -> usize {
-        let (sender, receiver) = channel();
-        self.ask.send(sender).unwrap();
-        receiver.recv().unwrap()
+    fn counted(&self, path: &str) -> Counted {
+        let (told, counted) = channel();
+        let path = path.to_string();
+        self.ask.send(Asking { path, told }).unwrap();
+        counted.recv().unwrap()
     }
 }
 
 struct Connection {
     stream: TcpStream,
-    counter: Sender<Sender<usize>>,
+    counter: Sender<Asking>,
 }
 
 impl Connection {
@@ -121,8 +145,13 @@ impl Connection {
         let counter = Counter {
             ask: self.counter.clone(),
         };
+        let Counted {
+            number,
+            times_before,
+        } = counter.counted(path_of(&address));
         Some(Asked {
-            number: counter.next(),
+            number,
+            times_before,
             address,
             headers,
         })

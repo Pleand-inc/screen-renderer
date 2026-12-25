@@ -134,7 +134,7 @@ fn one_build_is_drawn_at_rest_and_under_the_pointer_in_each_look_with_a_pointer(
     let folder = folder_of("hovers-one-build");
     let ended = ended(&mut hovering(&folder, &drawing.request()));
     assert_eq!(ended.status, Some(0), "{}", ended.complained);
-    let drawn = Drawn::read(folder.join("out"));
+    let drawn = Drawn::read(folder);
     let looks = drawn
         .materials
         .hovers
@@ -142,7 +142,7 @@ fn one_build_is_drawn_at_rest_and_under_the_pointer_in_each_look_with_a_pointer(
         .map(|hover| hover.look.as_str());
     assert_eq!(looks.collect::<Vec<_>>(), ["dark"]);
     assert_eq!(drawn.texts(), ["More"]);
-    let out = folder.join("out");
+    let out = drawn.folder();
     assert_eq!(names_in(&out), ["cuts", "materials.json", "pictures"]);
     let both = ["hover-1-hover.png", "hover-1-rest.png"];
     assert_eq!(names_in(&out.join("cuts")), both);

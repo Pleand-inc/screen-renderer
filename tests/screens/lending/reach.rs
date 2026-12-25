@@ -28,7 +28,8 @@ fn a_host_that_the_call_does_not_name_is_not_asked() {
             ports[0], ports[1]
         ),
     )]);
-    let mut lent = Lent::beside(&folder_of("lent-another-host"));
+    let folder = folder_of("lent-another-host");
+    let mut lent = Lent::beside(&folder);
     let page = lent.page_at(&app.origin);
     assert_eq!(
         lent.told_by(
@@ -44,7 +45,8 @@ fn a_host_that_the_call_does_not_name_is_not_asked() {
 fn another_port_of_a_host_that_the_call_names_is_asked() {
     let other = App::that_answers(|_| Answer::text("from another port"));
     let app = App::of_pages(&[("/", "<p>a page</p>")]);
-    let mut lent = Lent::beside(&folder_of("lent-another-port"));
+    let folder = folder_of("lent-another-port");
+    let mut lent = Lent::beside(&folder);
     let page = lent.page_at(&app.origin);
     let expression = format!(
         "fetch('{}/word').then((answer) => answer.text())",

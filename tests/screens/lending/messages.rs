@@ -16,7 +16,8 @@ struct Targets {
 
 #[test]
 fn a_message_is_answered_while_the_input_is_open_and_nothing_else_is_written() {
-    let mut lent = Lent::beside(&folder_of("lent-answer"));
+    let folder = folder_of("lent-answer");
+    let mut lent = Lent::beside(&folder);
     let targets = lent.ask::<Targets>("Target.getTargets", "");
     assert!(targets.target_infos.len() < 2);
     let heard = lent.heard.join("\n") + "\n" + &lent.ended().said;
@@ -28,7 +29,8 @@ fn a_message_is_answered_while_the_input_is_open_and_nothing_else_is_written() {
 
 #[test]
 fn twenty_messages_that_are_written_at_once_are_answered_in_their_order() {
-    let mut lent = Lent::beside(&folder_of("lent-in-a-row"));
+    let folder = folder_of("lent-in-a-row");
+    let mut lent = Lent::beside(&folder);
     let mut messages = String::new();
     for id in 1..=20 {
         writeln!(
@@ -46,7 +48,8 @@ fn twenty_messages_that_are_written_at_once_are_answered_in_their_order() {
 #[test]
 fn the_events_of_a_load_are_written_while_the_input_is_open() {
     let app = App::of_pages(&[("/", "<p>loads</p>")]);
-    let mut lent = Lent::beside(&folder_of("lent-events"));
+    let folder = folder_of("lent-events");
+    let mut lent = Lent::beside(&folder);
     lent.page_at(&app.origin);
     let events = lent
         .heard
@@ -91,7 +94,8 @@ fn a_picture_of_a_high_page_is_one_line() {
 
 #[test]
 fn letters_outside_ascii_and_escapes_come_back_as_they_were_meant() {
-    let mut lent = Lent::beside(&folder_of("lent-letters"));
+    let folder = folder_of("lent-letters");
+    let mut lent = Lent::beside(&folder);
     let page = lent.empty_page();
     let written = r#""`한é😀 \ud55c\u00e9\ud83d\ude00 \n \"`""#;
     let parts = page.parts(&format!(r#"{{"expression": {written}}}"#));
@@ -100,7 +104,8 @@ fn letters_outside_ascii_and_escapes_come_back_as_they_were_meant() {
 
 #[test]
 fn a_line_that_is_no_json_leaves_the_next_message_answered() {
-    let mut lent = Lent::beside(&folder_of("lent-no-json"));
+    let folder = folder_of("lent-no-json");
+    let mut lent = Lent::beside(&folder);
     lent.write("this is no JSON\n");
     assert!(lent.answers());
     assert_eq!(lent.ended().status, Some(0));

@@ -207,7 +207,7 @@ fn two_runs_of_hovers_on_twelve_screens_write_the_same_files() {
     let second = drawing.drawn("hovers-twice-second");
     assert_eq!(first.materials.hovers.len(), 40);
     assert_ne!(first.materials.begun_at, second.materials.begun_at);
-    assert_the_same(&first.folder, &second.folder);
+    assert_the_same(&first.folder(), &second.folder());
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn two_runs_of_a_comparison_under_the_pointer_write_the_same_files() {
     let under = states.filter(|change| change.state == "hover");
     assert_eq!(under.count(), 4);
     assert_eq!(first.materials.hovers.len(), 2);
-    assert_the_same(&first.folder, &second.folder);
+    assert_the_same(&first.folder(), &second.folder());
 }
 
 fn boxes_of(build_after: bool) -> App {
@@ -263,8 +263,8 @@ fn the_files_of_pages_of_colored_boxes_have_the_hashes_that_are_kept() {
     ];
     let told = trial.told("compare-of-boxes");
     let mut found = BTreeMap::new();
-    for (call, folder) in [("hovers", &drawn.folder), ("compare", &told.folder)] {
-        let hashes = hashes_in(folder).into_iter();
+    for (call, folder) in [("hovers", drawn.folder()), ("compare", told.folder())] {
+        let hashes = hashes_in(&folder).into_iter();
         found.extend(hashes.map(|(name, hash)| (format!("{call}/{name}"), hash)));
     }
     let kept = KEPT.lines().map(|line| {

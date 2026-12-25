@@ -1,7 +1,5 @@
 #![cfg(test)]
 
-use std::fs::OpenOptions;
-use std::path::Path;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -383,7 +381,8 @@ fn told_with_what_the_engine_was_asked(name: &str, trial: &Trial) -> (Told, Vec<
     let cache = engine_that_notes_what_it_is_asked(&folder);
     let run = ended(comparing(&folder, &trial.request()).env("SCREEN_RENDERER_CACHE", &cache));
     assert_eq!(run.status, Some(0), "{}", run.complained);
-    (Told::read(folder.join("out")), asked_of_the_engine(&folder))
+    let asked = asked_of_the_engine(&folder);
+    (Told::read(folder), asked)
 }
 
 #[test]
@@ -823,21 +822,11 @@ fn a_page_that_is_not_found_is_compared() {
     );
 }
 
-fn is_the_first_time(marks: &Path, asked: &Asked) -> bool {
-    let name = asked.path().replace('/', "-");
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(marks.join(name))
-        .is_ok()
-}
-
 const HANGS: &str = "<p>hangs</p><script>for (;;);</script>";
 
-fn app_that_hangs_at_first(name: &str, word: &'static str) -> App {
-    let marks = folder_of(name);
+fn app_that_hangs_at_first(word: &'static str) -> App {
     App::that_answers(move |asked| {
-        let hangs = asked.path().starts_with("/hangs") && is_the_first_time(&marks, asked);
+        let hangs = asked.path().starts_with("/hangs") && asked.times_before == 0;
         Answer::page(&if hangs {
             HANGS.to_string()
         } else {
@@ -846,10 +835,9 @@ fn app_that_hangs_at_first(name: &str, word: &'static str) -> App {
     })
 }
 
-fn app_that_grows_after_its_first_load(name: &str, word: &'static str) -> App {
-    let marks = folder_of(name);
+fn app_that_grows_after_its_first_load(word: &'static str) -> App {
     App::that_answers(move |asked| {
-        let grows = asked.path() == "/grows" && !is_the_first_time(&marks, asked);
+        let grows = asked.path() == "/grows" && asked.times_before > 0;
         Answer::page(&if grows {
             "<p>high</p><div style='height: 5000px'></div>".to_string()
         } else {
@@ -861,8 +849,8 @@ fn app_that_grows_after_its_first_load(name: &str, word: &'static str) -> App {
 #[test]
 fn a_screen_that_is_too_high_at_its_second_load_alone_is_named() {
     let trial = Trial::of(
-        app_that_grows_after_its_first_load("marks-grows-before", "one"),
-        app_that_grows_after_its_first_load("marks-grows-after", "two"),
+        app_that_grows_after_its_first_load("one"),
+        app_that_grows_after_its_first_load("two"),
     );
     let told = trial.on(&["/grows", "/word"]).told("grows");
     let named = told.materials.not_compared.iter();
@@ -875,10 +863,7 @@ fn a_screen_that_is_too_high_at_its_second_load_alone_is_named() {
 
 #[test]
 fn a_screen_that_gives_a_picture_at_its_second_load_is_compared() {
-    let mut trial = Trial::of(
-        page_of("<p>-</p>"),
-        app_that_hangs_at_first("marks-second", "two"),
-    );
+    let mut trial = Trial::of(page_of("<p>-</p>"), app_that_hangs_at_first("two"));
     trial.before = App::that_answers(|_| Answer::page("<p>one</p>"));
     trial.longest_wait = Duration::from_secs(3);
     let told = trial.on(&["/hangs"]).told("second");
@@ -942,19 +927,15 @@ fn ten_pages_without_a_picture_are_borne_and_eleven_end_the_run() {
         .map(|number| format!("/hangs-{number}"))
         .collect::<Vec<_>>();
     let addresses = addresses.iter().map(String::as_str).collect::<Vec<_>>();
-    let trial = |name: &str, count: usize| {
+    let trial = |count: usize| {
         let before = App::that_answers(|_| Answer::page("<p>one</p>"));
-        let mut trial =
-            Trial::of(before, app_that_hangs_at_first(name, "one")).on(&addresses[..count]);
+        let mut trial = Trial::of(before, app_that_hangs_at_first("one")).on(&addresses[..count]);
         trial.longest_wait = Duration::from_secs(2);
         trial
     };
-    assert_eq!(trial("marks-ten", 10).told("ten").materials.compared, 10);
+    assert_eq!(trial(10).told("ten").materials.compared, 10);
     let folder = folder_of("eleven");
-    let failure = trial("marks-eleven", 11)
-        .tried_in(&folder)
-        .unwrap_err()
-        .to_string();
+    let failure = trial(11).tried_in(&folder).unwrap_err().to_string();
     assert!(
         failure.contains("more than 10 pages") && failure.contains("/hangs-"),
         "{failure}"
