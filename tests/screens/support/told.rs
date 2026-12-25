@@ -332,7 +332,7 @@ impl Drawn {
     }
 }
 
-fn picture_in(folder: &std::path::Path, name: &str) -> Picture {
+pub fn picture_in(folder: &std::path::Path, name: &str) -> Picture {
     let mut decoder = png::Decoder::new(
         fs::File::open(folder.join(name))
             .map(std::io::BufReader::new)

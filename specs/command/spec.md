@@ -133,12 +133,17 @@ When the command ends, is stopped by a signal or is killed, no process that it s
 
 ### Requirement: What a killed run was writing is cleared by the next
 
-A run SHALL write into a folder beside that of `--out`, whose name begins with that name and ends with `.unfinished`, and give it the name of `--out` at its end. A later run with the same `--out` SHALL clear such a folder of a run that has ended, and leave one into which another run still writes.
+A run SHALL write into a folder beside that of `--out`, whose name begins with that name and ends with `.unfinished`, and give it the name of `--out` at its end. A later run with the same `--out` SHALL clear at its start such a folder of a run that has ended, when no engine of that run runs then, and SHALL leave one into which another run still writes or whose engine still runs.
 
 #### Scenario: A run after one that was killed
 
-- **WHEN** the command is killed with SIGKILL while it takes pictures, and is run again with the same `--out`
-- **THEN** after the first run the folder of `--out` is not there and one that ends with `.unfinished` is, and after the second the folder of `--out` is there and none that ends with `.unfinished`
+- **WHEN** the command is killed with SIGKILL while it takes pictures, and is run again with the same `--out` after the engines of the first run have ended
+- **THEN** after the first run the folder of `--out` is not there and beside its place stands one folder whose name begins with the name of `--out` and ends with `.unfinished`, and after the second the folder of `--out` is there and none that ends with `.unfinished`
+
+#### Scenario: A run while the engines of a killed one still run
+
+- **WHEN** the command is killed with SIGKILL while it takes pictures and its engines are stopped with SIGSTOP, and is run again with the same `--out`
+- **THEN** the second run ends with 0, and the folder of the first that ends with `.unfinished` is still there
 
 #### Scenario: Two runs with one folder
 
