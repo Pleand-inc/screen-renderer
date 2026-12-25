@@ -29,6 +29,7 @@ use run::{Comparing, HoveringAlone, Plan, check_the_apps};
 use unfinished::Unfinished;
 
 pub use engine::archive::VERSION as VERSION_OF_THE_ENGINE;
+pub use engine::pipe::Scale;
 pub use lending::{Host, Lending};
 
 const NAME_OF_THE_MATERIALS: &str = "materials.json";

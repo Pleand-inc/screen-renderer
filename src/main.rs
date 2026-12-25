@@ -3,19 +3,20 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use screen_renderer::{
-    Comparison, Host, HoverOutcome, Hovering, Lending, Outcome, VERSION_OF_THE_ENGINE, compare,
-    hovers, install, lend,
+    Comparison, Host, HoverOutcome, Hovering, Lending, Outcome, Scale, VERSION_OF_THE_ENGINE,
+    compare, hovers, install, lend,
 };
 
 const HOW_IT_IS_CALLED: &str = "\
 screen-renderer compare <request> --out <folder> [--no-sandbox]
 screen-renderer hovers <request> --out <folder> [--no-sandbox]
-screen-renderer engine --reach <host>... [--no-sandbox]
+screen-renderer engine --reach <host>... [--scale <scale>] [--no-sandbox]
 screen-renderer install
 screen-renderer --version
 
 `--reach` is given once for each host, a name or an IP address of version 4 without a port.
-`*.` before a name stands for each name under that name.";
+`*.` before a name stands for each name under that name.
+`--scale` is 1, 2 or 3: how many pixels a page has for each CSS pixel.";
 
 enum Call {
     Compare(Comparison),
@@ -56,11 +57,12 @@ fn hovering_in(words: &[String]) -> Option<Hovering> {
 }
 
 fn lending_in(words: &[String]) -> Option<Lending> {
-    let (mut hosts, mut without_a_sandbox) = (Vec::new(), false);
+    let (mut hosts, mut scale, mut without_a_sandbox) = (Vec::new(), None, false);
     let mut words = words.iter();
     while let Some(word) = words.next() {
         match word.as_str() {
             "--reach" => hosts.push(Host::named(words.next()?)?),
+            "--scale" if scale.is_none() => scale = Some(Scale::named(words.next()?)?),
             "--no-sandbox" => without_a_sandbox = true,
             _ => return None,
         }
@@ -70,6 +72,7 @@ fn lending_in(words: &[String]) -> Option<Lending> {
     }
     Some(Lending {
         hosts,
+        scale,
         without_a_sandbox,
     })
 }

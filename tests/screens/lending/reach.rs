@@ -230,6 +230,23 @@ fn a_star_before_what_ends_in_digits_is_refused() {
 }
 
 #[test]
+fn a_scale_that_is_none_is_refused() {
+    let folder = folder_of("lent-wrong-scale");
+    for scale in [
+        &["--scale"][..],
+        &["--scale", "0"],
+        &["--scale", "4"],
+        &["--scale", "1.5"],
+        &["--scale", "two"],
+        &["--scale", "-1"],
+        &["--scale", "2", "--scale", "2"],
+    ] {
+        let words = [&["engine", "--reach", "127.0.0.1"], scale].concat();
+        assert_refused(&folder, &words);
+    }
+}
+
+#[test]
 fn a_host_of_each_kind_is_taken() {
     let folder = folder_of("lent-each-host");
     for host in ["localhost", "my-app.localhost", "127.0.0.1", "*.localhost"] {
