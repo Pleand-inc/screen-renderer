@@ -16,9 +16,8 @@ use crate::engine::traffic::{Event, Traffic};
 const GIVE_THE_ENGINE_ITS_PIPE_ITS_HOLD_AND_THE_FILE_OF_WHAT_IT_SAYS: &str =
     r#"said="$1"; shift; exec "$0" "$@" 3<&0 4>&1 </dev/null >&2 2>"$said""#;
 
-const FLAGS: [&str; 16] = [
+const FLAGS: [&str; 15] = [
     "--remote-debugging-pipe",
-    "--run-all-compositor-stages-before-draw",
     "--no-first-run",
     "--hide-scrollbars",
     "--mute-audio",
@@ -34,6 +33,8 @@ const FLAGS: [&str; 16] = [
     "--disable-default-apps",
     "--disable-sync",
 ];
+
+const SCALES: [&str; 3] = ["1", "2", "3"];
 
 const LONGEST_END: Duration = Duration::from_secs(2);
 
@@ -80,7 +81,38 @@ pub enum Incoming {
     Stop,
 }
 
+#[derive(Clone, Debug)]
+pub struct Scale(String);
+
+impl Scale {
+    #[must_use]
+    pub fn named(text: &str) -> Option<Self> {
+        SCALES.contains(&text).then(|| Self(text.to_string()))
+    }
+}
+
+pub enum Purpose {
+    HoldingTheTime,
+    Lending { scale: Option<Scale> },
+}
+
+impl Purpose {
+    fn flags(&self) -> Vec<String> {
+        match self {
+            Self::HoldingTheTime => vec!["--run-all-compositor-stages-before-draw".to_string()],
+            Self::Lending { scale } => {
+                let mut flags = vec!["--site-per-process".to_string()];
+                if let Some(Scale(named)) = scale {
+                    flags.push(format!("--force-device-scale-factor={named}"));
+                }
+                flags
+            }
+        }
+    }
+}
+
 pub struct Start {
+    pub purpose: Purpose,
     pub program: PathBuf,
     pub hosts: Vec<String>,
     pub without_a_sandbox: bool,
@@ -92,6 +124,7 @@ impl Start {
         let reached = self.hosts.iter().map(|host| format!(", EXCLUDE {host}"));
         let rules = format!("MAP * ^NOTFOUND{}", reached.collect::<String>());
         let mut flags = FLAGS.map(str::to_string).to_vec();
+        flags.extend(self.purpose.flags());
         flags.push(format!("--user-data-dir={}", profile.display()));
         flags.push(format!("--host-resolver-rules={rules}"));
         if self.without_a_sandbox {
@@ -353,11 +386,42 @@ impl Line {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, PathBuf, Start};
+    use super::{Path, PathBuf, Purpose, Scale, Start};
+
+    fn flags_for(purpose: Purpose) -> Vec<String> {
+        let start = Start {
+            purpose,
+            program: PathBuf::new(),
+            hosts: vec!["127.0.0.1".to_string()],
+            without_a_sandbox: false,
+            lock: PathBuf::new(),
+        };
+        start.flags(Path::new("/profile"))
+    }
+
+    fn only_in(these: &[String], others: &[String]) -> Vec<String> {
+        let only = these.iter().filter(|flag| !others.contains(flag));
+        only.cloned().collect()
+    }
+
+    #[test]
+    fn a_start_that_holds_the_time_and_a_lending_differ_in_one_flag_each() {
+        let held = flags_for(Purpose::HoldingTheTime);
+        let lent = flags_for(Purpose::Lending { scale: None });
+        assert_eq!(
+            only_in(&held, &lent),
+            ["--run-all-compositor-stages-before-draw"]
+        );
+        assert_eq!(only_in(&lent, &held), ["--site-per-process"]);
+        let scale = Scale::named("2");
+        let scaled = flags_for(Purpose::Lending { scale });
+        assert_eq!(only_in(&scaled, &lent), ["--force-device-scale-factor=2"]);
+    }
 
     #[test]
     fn the_engine_is_started_without_its_sandbox_only_when_it_is_asked_for() {
         let mut start = Start {
+            purpose: Purpose::HoldingTheTime,
             program: PathBuf::new(),
             hosts: vec!["127.0.0.1".to_string(), "localhost".to_string()],
             without_a_sandbox: false,
@@ -368,6 +432,7 @@ mod tests {
         for flag in [
             "--disable-partial-raster",
             "--mute-audio",
+            "--run-all-compositor-stages-before-draw",
             "--user-data-dir=/profile",
             "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
         ] {

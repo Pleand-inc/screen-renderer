@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::engine::pipe::{self, Engine, Inbox, Incoming, Start};
+use crate::engine::pipe::{self, Engine, Inbox, Incoming, Purpose, Scale, Start};
 use crate::unfinished::{self, Unfinished};
 
 const NAME_OF_THE_PROFILES: &str = "screen-renderer-engine";
@@ -82,6 +82,7 @@ impl Host {
 #[derive(Clone, Debug)]
 pub struct Lending {
     pub hosts: Vec<Host>,
+    pub scale: Option<Scale>,
     pub without_a_sandbox: bool,
 }
 
@@ -181,7 +182,9 @@ pub fn lend(program: PathBuf, lending: &Lending) -> Result<(), Failure> {
     let profiles = env::temp_dir().join(NAME_OF_THE_PROFILES);
     let folder = Unfinished::beside(&profiles).map_err(Failure::Folder)?;
     let hosts = lending.hosts.iter().map(|Host(name)| name.clone());
+    let scale = lending.scale.clone();
     let start = Start {
+        purpose: Purpose::Lending { scale },
         program,
         hosts: hosts.collect(),
         without_a_sandbox: lending.without_a_sandbox,
