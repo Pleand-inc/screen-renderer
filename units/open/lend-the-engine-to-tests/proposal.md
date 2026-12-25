@@ -13,7 +13,7 @@ Tried on 2026-12-25 with a copy of the tool and two files of browser tests of a 
 - **A call lends the engine.** `screen-renderer engine --reach <host>...` starts the engine of the version that the tool names, as the tool starts it for a comparison, and passes the messages of the protocol of the engine: each line of its standard input goes to the engine as one message, and each message of the engine is written as one line of its standard output. The engine is downloaded first when the cache does not hold it.
 - **The call ends with its input.** When the standard input ends, the engine is ended, its profile is removed and the call ends with 0. An engine that ends by itself, and a caller that reads the standard output no more, end the call with 1.
 - **What the start gives a comparison, it gives the caller.** No window, no icon, no question for a permission, no sound and no port; a profile of its own that starts empty; the hosts that `--reach` names and no other; the sandbox, unless `--no-sandbox` is given. A page that asks for a permission is refused, and a file that a page sends is not kept, until a message of the caller says otherwise.
-- **Calls at once stand apart.** Each call has an engine and a profile of its own, so the files of a test suite can each hold one. A call that a signal stopped or that was killed leaves no engine, and the folder of its profile is cleared by a later call.
+- **Calls at once stand apart.** Each call has an engine and a profile of its own, so the files of a test suite can each hold one. A call that a signal stopped or that was killed leaves no engine, and the folder of its profile is cleared by a later call at its start, when that engine runs no more.
 - **A host is a name or an IP address of version 4.** A `--reach` with a port, a scheme or another letter is a wrong call.
 
 What this does not do:
@@ -27,6 +27,6 @@ What this does not do:
 
 ## Impact
 
-- A new spec `lending` holds the call.
-- `src/main.rs` reads the call. A new module passes the messages. `src/engine/pipe.rs` lets that module tell the engine a message and end it at once. `src/unfinished.rs` clears a folder also while an engine that ends still writes into it, for `compare` and `hovers` too.
+- A new spec `lending` holds the call. The spec `command` says of the folder that a killed run left that the next run clears it once the engines of the killed one have ended.
+- `src/main.rs` reads the call. A new module passes the messages. `src/engine/pipe.rs` lets that module tell the engine a message and end it at once, and gives each engine a hold on the lock of the folder that it writes into. `src/unfinished.rs` clears a folder when no run and no engine holds its lock, for `compare` and `hovers` too.
 - `README.md` names the call, with what the caller gets and what the call does not do. The line "It does not press, type, scroll or give the focus" stays true of the tool, and says that a caller can do so through the call.

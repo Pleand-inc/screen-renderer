@@ -8,7 +8,9 @@ use std::thread;
 use std::time::Duration;
 
 use crate::support::app::{Answer, App};
-use crate::support::command::{send, unfinished_in};
+use crate::support::command::{
+    nothing_holds_what_is_left_in, pids_of_the_engines_of, send, unfinished_in, wait_until,
+};
 use crate::support::folder_of;
 use crate::support::lent::{Lent, Nothing, lending};
 
@@ -93,11 +95,41 @@ fn what_stopped_calls_left_is_cleared_by_a_later_one() {
         send(signal, &lent.call.id().to_string());
         assert_eq!(lent.ended_by_itself().status, None);
         assert_eq!(unfinished_in(&folder).len(), 1, "{signal}");
+        assert!(
+            wait_until(|| nothing_holds_what_is_left_in(&folder)),
+            "{signal}"
+        );
     }
     let mut third = Lent::beside(&folder);
     assert!(third.answers());
     let third = third.ended();
     assert_eq!(third.status, Some(0), "{}", third.complained);
+    assert_eq!(unfinished_in(&folder), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn the_folder_of_a_killed_call_is_left_while_its_engine_runs() {
+    let folder = folder_of("lent-held");
+    let mut killed = Lent::beside(&folder);
+    killed.page_at(&page().origin);
+    let engines = pids_of_the_engines_of(&folder);
+    for engine in &engines {
+        send("-STOP", engine);
+    }
+    send("-KILL", &killed.call.id().to_string());
+    let killed = killed.ended_by_itself().status;
+    let mut later = Lent::beside(&folder);
+    let answered = later.answers();
+    let later = later.ended().status;
+    let left = unfinished_in(&folder).len();
+    for engine in &engines {
+        send("-KILL", engine);
+    }
+    assert_eq!((killed, answered, later, left), (None, true, Some(0), 1));
+    assert!(wait_until(|| nothing_holds_what_is_left_in(&folder)));
+    let mut last = Lent::beside(&folder);
+    assert!(last.answers());
+    assert_eq!(last.ended().status, Some(0));
     assert_eq!(unfinished_in(&folder), Vec::<PathBuf>::new());
 }
 

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use std::fs;
+use std::fs::{self, File};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -140,4 +140,12 @@ pub fn unfinished_in(folder: &Path) -> Vec<PathBuf> {
     entries
         .filter(|path| path.to_str().unwrap().ends_with(".unfinished"))
         .collect()
+}
+
+pub fn nothing_holds_what_is_left_in(folder: &Path) -> bool {
+    let is_free = |left: &PathBuf| {
+        let lock = File::open(left.join("lock"));
+        lock.is_ok_and(|lock| lock.try_lock().is_ok())
+    };
+    unfinished_in(folder).iter().all(is_free)
 }

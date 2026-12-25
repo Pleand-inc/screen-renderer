@@ -187,6 +187,7 @@ fn carried_out_in<Done>(
         let plan = Plan {
             program: install()?,
             engines: unfinished.folder().join("engines"),
+            lock: unfinished.lock(),
             pictures: folder.pictures(),
             without_a_sandbox,
             patience,

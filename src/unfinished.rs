@@ -14,15 +14,16 @@ const LOCK: &str = "lock";
 
 const RESULT: &str = "result";
 
-const LONGEST_LAST_WRITES: Duration = Duration::from_secs(2);
+const LONGEST_END_OF_THE_ENGINES: Duration = Duration::from_secs(20);
 
-const BETWEEN_REMOVALS: Duration = Duration::from_millis(5);
+const BETWEEN_LOOKS_AT_THE_LOCK: Duration = Duration::from_millis(5);
 
 #[derive(Debug)]
 pub enum Failure {
     NoName(PathBuf),
     NotMade(PathBuf, io::Error),
     NotCleared(PathBuf, io::Error),
+    StillHeld(PathBuf),
     NotNamed(PathBuf, io::Error),
 }
 
@@ -40,6 +41,11 @@ impl fmt::Display for Failure {
             Self::NotCleared(path, cause) => {
                 write!(formatter, "`{}` cannot be cleared: {cause}", path.display())
             }
+            Self::StillHeld(path) => write!(
+                formatter,
+                "`{}` cannot be cleared: an engine that was started for it still runs",
+                path.display()
+            ),
             Self::NotNamed(path, cause) => {
                 write!(
                     formatter,
@@ -64,32 +70,18 @@ fn or_gone(done: io::Result<()>) -> io::Result<()> {
     }
 }
 
-fn remove_also_while_an_engine_that_ends_writes(folder: &Path) -> io::Result<()> {
-    let limit = Instant::now() + LONGEST_LAST_WRITES;
-    loop {
-        match fs::remove_dir_all(folder) {
-            Err(cause)
-                if cause.kind() == ErrorKind::DirectoryNotEmpty && Instant::now() < limit =>
-            {
-                thread::sleep(BETWEEN_REMOVALS);
-            }
-            removed => return or_gone(removed),
-        }
-    }
-}
-
 fn clear_and_let_go_of_the_lock_at_last(folder: &Path) -> io::Result<()> {
     for entry in fs::read_dir(folder)? {
         let path = entry?.path();
         if path.file_name().is_some_and(|name| name != LOCK) {
-            remove_also_while_an_engine_that_ends_writes(&path)?;
+            or_gone(fs::remove_dir_all(path))?;
         }
     }
     fs::remove_file(folder.join(LOCK))?;
     or_gone(fs::remove_dir(folder))
 }
 
-fn clear_when_its_run_ended(folder: &Path) -> io::Result<()> {
+fn clear_when_nothing_holds_it(folder: &Path) -> io::Result<()> {
     let lock = match File::open(folder.join(LOCK)) {
         Ok(lock) => lock,
         Err(cause) if cause.kind() == ErrorKind::NotFound => {
@@ -113,11 +105,25 @@ fn clear_what_ended_runs_left(parent: &Path, beginning: &str) -> Result<(), Fail
         let path = entry.map_err(not_read)?.path();
         let name = path.file_name().and_then(|name| name.to_str());
         if name.is_some_and(|name| name.starts_with(beginning) && name.ends_with(ENDING)) {
-            let cleared = clear_when_its_run_ended(&path);
+            let cleared = clear_when_nothing_holds_it(&path);
             cleared.map_err(|cause| Failure::NotCleared(path, cause))?;
         }
     }
     Ok(())
+}
+
+fn clear_once_nothing_holds_it(folder: &Path, limit: Instant) -> Result<(), Failure> {
+    loop {
+        let cleared = clear_when_nothing_holds_it(folder);
+        cleared.map_err(|cause| Failure::NotCleared(folder.to_path_buf(), cause))?;
+        if !folder.exists() {
+            return Ok(());
+        }
+        if Instant::now() >= limit {
+            return Err(Failure::StillHeld(folder.to_path_buf()));
+        }
+        thread::sleep(BETWEEN_LOOKS_AT_THE_LOCK);
+    }
 }
 
 fn made_beside(parent: &Path, name: &str) -> io::Result<(PathBuf, File)> {
@@ -131,7 +137,7 @@ fn made_beside(parent: &Path, name: &str) -> io::Result<(PathBuf, File)> {
             Err(cause) => return Err(cause),
             Ok(()) => {
                 let lock = File::create(starting.join(LOCK))?;
-                lock.lock()?;
+                lock.lock_shared()?;
                 fs::create_dir(starting.join(RESULT))?;
                 let folder = parent.join(format!("{own}{ENDING}"));
                 fs::rename(&starting, &folder)?;
@@ -164,6 +170,10 @@ impl Unfinished {
         &self.folder
     }
 
+    pub fn lock(&self) -> PathBuf {
+        self.folder.join(LOCK)
+    }
+
     pub fn result(&self) -> PathBuf {
         self.folder.join(RESULT)
     }
@@ -176,9 +186,9 @@ impl Unfinished {
     }
 
     pub fn discard(self) -> Result<(), Failure> {
-        let cleared = clear_and_let_go_of_the_lock_at_last(&self.folder);
         drop(self.lock);
-        cleared.map_err(|cause| Failure::NotCleared(self.folder, cause))
+        let limit = Instant::now() + LONGEST_END_OF_THE_ENGINES;
+        clear_once_nothing_holds_it(&self.folder, limit)
     }
 }
 
@@ -187,7 +197,10 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use super::{Duration, File, Instant, Path, Unfinished, process, thread};
+    use super::{
+        Duration, Failure, File, Instant, Path, Unfinished, clear_once_nothing_holds_it, process,
+        thread,
+    };
 
     fn folder_of_the_test(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("{name}-{}", process::id()));
@@ -248,7 +261,7 @@ mod tests {
         }
         fs::create_dir(folder.join("changes.4.unfinished")).unwrap();
         let held = File::open(folder.join("changes.2.unfinished/lock")).unwrap();
-        held.lock().unwrap();
+        held.lock_shared().unwrap();
         Unfinished::beside(&folder.join("changes"))
             .unwrap()
             .discard()
@@ -261,28 +274,38 @@ mod tests {
     }
 
     #[test]
-    fn what_an_ended_run_left_is_cleared_while_its_engine_still_writes_there() {
-        let folder = folder_of_the_test("unfinished-still-written");
-        let result = folder.join("changes.1.unfinished/result");
-        fs::create_dir_all(&result).unwrap();
-        File::create(folder.join("changes.1.unfinished/lock")).unwrap();
-        let many = result.join("200");
-        let end = Instant::now() + Duration::from_millis(300);
+    fn a_run_clears_its_folder_only_after_the_engine_that_holds_it_ended() {
+        let folder = folder_of_the_test("unfinished-held-by-an-engine");
+        let unfinished = Unfinished::beside(&folder.join("changes")).unwrap();
+        let hold = File::open(unfinished.lock()).unwrap();
+        hold.lock_shared().unwrap();
+        let profile = unfinished.result().join("profile");
         let engine = thread::spawn(move || {
-            let mut written = 0;
-            while Instant::now() < end && fs::write(result.join(written.to_string()), "1").is_ok() {
-                written += 1;
-            }
+            thread::sleep(Duration::from_millis(100));
+            fs::create_dir_all(profile).unwrap();
+            drop(hold);
         });
-        while !many.exists() {
-            thread::yield_now();
-        }
-        Unfinished::beside(&folder.join("changes"))
-            .unwrap()
-            .discard()
-            .unwrap();
+        unfinished.discard().unwrap();
         engine.join().unwrap();
         assert_eq!(names_in(&folder), Vec::<String>::new());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_folder_that_an_engine_holds_past_the_limit_is_left_and_named() {
+        let folder = folder_of_the_test("unfinished-held-too-long");
+        let unfinished = Unfinished::beside(&folder.join("changes")).unwrap();
+        let hold = File::open(unfinished.lock()).unwrap();
+        hold.lock_shared().unwrap();
+        let left = unfinished.folder().to_path_buf();
+        drop(unfinished.lock);
+        let limit = Instant::now() + Duration::from_millis(50);
+        let Err(Failure::StillHeld(named)) = clear_once_nothing_holds_it(&left, limit) else {
+            panic!("another end than that of a folder that is still held")
+        };
+        assert_eq!(named, left);
+        assert!(left.join("result").exists());
+        drop(hold);
         fs::remove_dir_all(folder).unwrap();
     }
 

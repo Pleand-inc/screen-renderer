@@ -171,6 +171,7 @@ pub fn lend(program: PathBuf, lending: &Lending) -> Result<(), Failure> {
         program,
         hosts: hosts.collect(),
         without_a_sandbox: lending.without_a_sandbox,
+        lock: folder.lock(),
     };
     let lent = lent_in(&folder, &start);
     let discarded = folder.discard().map_err(Failure::Folder);

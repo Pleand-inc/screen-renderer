@@ -212,12 +212,17 @@ When the call ends, is stopped by a signal or is killed, no engine that it start
 
 ### Requirement: The folder of a stopped call is cleared by a later one
 
-A folder of a profile that a call left which a signal stopped or which was killed SHALL be cleared by a later call, and a folder that a running call uses SHALL be left.
+A folder of a profile that a call left which a signal stopped or which was killed SHALL be cleared by a later call at its start, when no engine of the call that left it runs then. A folder that a running call uses, and one whose engine still runs, SHALL be left.
 
 #### Scenario: A call after one that was stopped
 
-- **WHEN** a call is stopped with SIGTERM and a second is killed with SIGKILL, each while a page is open, and a third call is run and ended
-- **THEN** after the third no folder of a profile of the three is left
+- **WHEN** a call is stopped with SIGTERM and a second is killed with SIGKILL, each while a page is open, and a third call is run and ended, each call after the engine of the one before it has ended
+- **THEN** after the second was killed one folder of a profile is left, and after the third none of the three
+
+#### Scenario: A call while the engine of a killed one still runs
+
+- **WHEN** a call is killed with SIGKILL while its engine is stopped with SIGSTOP, a second call is run and ended, and after that engine was killed and has ended a third call is run and ended
+- **THEN** after the second the folder of the first is still there, and after the third no folder of a profile of the three is left
 
 #### Scenario: A call beside one that runs
 

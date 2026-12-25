@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::engine::traffic::{Event, Traffic};
 
-const PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT: &str =
-    r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
+const GIVE_THE_ENGINE_ITS_PIPE_ITS_HOLD_AND_THE_FILE_OF_WHAT_IT_SAYS: &str =
+    r#"said="$1"; shift; exec "$0" "$@" 3<&0 4>&1 </dev/null >&2 2>"$said""#;
 
 const FLAGS: [&str; 16] = [
     "--remote-debugging-pipe",
@@ -84,6 +84,7 @@ pub struct Start {
     pub program: PathBuf,
     pub hosts: Vec<String>,
     pub without_a_sandbox: bool,
+    pub lock: PathBuf,
 }
 
 impl Start {
@@ -180,13 +181,19 @@ impl Engine {
         let folder = folder.join(number.to_string());
         fs::create_dir(&folder).map_err(Failure::NotStarted)?;
         let said = folder.join("said");
+        let hold = File::open(&start.lock).map_err(Failure::NotStarted)?;
+        hold.lock_shared().map_err(Failure::NotStarted)?;
         let mut child = Command::new("/bin/sh")
-            .args(["-c", PUT_THE_PIPE_WHERE_THE_ENGINE_READS_IT])
+            .args([
+                "-c",
+                GIVE_THE_ENGINE_ITS_PIPE_ITS_HOLD_AND_THE_FILE_OF_WHAT_IT_SAYS,
+            ])
             .arg(&start.program)
+            .arg(&said)
             .args(start.flags(&folder.join("profile")))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(File::create(&said).map_err(Failure::NotStarted)?)
+            .stderr(hold)
             .spawn()
             .map_err(Failure::NotStarted)?;
         if let Some(from) = child.stdout.take() {
@@ -354,6 +361,7 @@ mod tests {
             program: PathBuf::new(),
             hosts: vec!["127.0.0.1".to_string(), "localhost".to_string()],
             without_a_sandbox: false,
+            lock: PathBuf::new(),
         };
         let flags = start.flags(Path::new("/profile"));
         assert!(!flags.contains(&"--no-sandbox".to_string()));

@@ -51,7 +51,6 @@
 - A signal ends the call as it ends a program that sets no handler, so its status is not 0, and the engine ends with the pipe. Reason: `compare` ends so, and a caller that stops the call by a signal can tell it from an end by the input. The folder of the profile stays then, and the next call clears it.
 - A call that ends by itself kills its engine. After a signal or a kill the call does nothing more, and the engine ends when it meets its closed pipe. The spec names no time for that end. Reason: measured on 2026-12-25 on a computer of 10 cores, the engine ended within a second in 560 of 560 ends at a load of about 45, and took up to 11.2 seconds at a load above 80, so a time in the spec would hold the computer and not the tool.
 - Rejected: a process beside the call that kills the engine when the call is gone. In a copy it ended the engine in at most 128 ms against 532 ms, in 320 kills each. It is one more process for each call, which a kill can end too, and it was not measured at the load at which the pipe was slow.
-- A folder that a call left is cleared while its engine still writes there: the removal is tried again for up to 2 seconds. Reason: 1 of 60 calls that started right after a killed one failed with a folder that was not empty, and 0 of 240 after the change. `compare` and `hovers` clear their folders through the same function.
 - The last messages of the engine have a second to go out when the call ends. Reason: a caller that closed the input and reads no more would hold the call.
 
 ### The caller names the hosts
@@ -70,6 +69,13 @@
 
 - The call makes its folder with `Unfinished::beside`, beside one fixed name in the temporary folder of the system, and discards it at its end.
 - Reason: the function gives each call a name of its own, holds the lock that tells a living call from an ended one, and clears what a killed call left. `compare` keeps its profile inside the folder of `--out`, which this call does not have, so a call clears no folder of a comparison.
+
+### An engine holds the lock of the folder that it writes into
+
+- A run holds the lock of its folder shared, and each engine is started with a hold of its own on that lock as its standard output, which each process that the engine starts inherits. A folder is cleared when nothing holds its lock: by a later run at its start, and by the run itself at its end, which lets its own hold go and waits for those of its engines for up to 20 seconds. A run whose engine holds the lock longer ends with a failure that names the folder, and a later run clears it. The shell that starts the engine opens the file of what the engine says, since the three places that a start has for a file are taken by the two pipes and the hold.
+- Reason: a process of an engine that ends still writes into its profile, and makes the folders of that path anew when they are gone. On Linux, a folder that a later call had cleared stood there again, without a lock, which no run clears: in 8 of 10 runs of the test of the stopped calls, and once in the check of the pull request after a call that ended by itself. With the hold, that test failed in 0 of 40 runs, and the tests of the call in 0 of 12. Read on 2026-12-25 on Linux and on macOS: each process of the engine, the ones for the pages, the network and the drawing among them, has the standard output that the engine was started with.
+- `compare` and `hovers` start their engines through the same function, so the folder that a killed run of theirs left is cleared by a run that starts after its engines have ended, and is left by one that starts before.
+- Rejected: to try the removal again while the folder is not empty, which the unit held first. It cleared a folder that an engine then made anew. Rejected: a process group for each engine, which the call kills and waits for, as libraries that drive a browser do. A later call would need the group of a killed call written down, and a way to tell that group from another that got its number. Rejected: to find the processes of an engine by their command lines. On macOS the processes that an engine starts do not carry the folder in theirs.
 
 ### One call holds one engine
 
@@ -93,7 +99,11 @@
 
 Searched: 12 requirements with 23 scenarios. The run returned 34 clauses, 21 of them not shown or shown in part, and 9 behaviors.
 
+A second run searched the 2 requirements that changed when the unit was opened again, "The folder of a stopped call is cleared by a later one" of `lending` and "What a killed run was writing is cleared by the next" of `command`, with 5 scenarios. It returned 8 clauses, 2 of them not shown or shown in part, and 4 behaviors.
+
 Ended: 2026-12-25T07:21:41Z
+
+Ended: 2026-12-25T09:33:19Z
 
 Cut:
 
@@ -104,6 +114,10 @@ Cut:
 - Written: the scenario "An input that ends before an answer", for the clause that no answer is waited for.
 - Reworded: the scenario "An input that ends in the middle of a line" no longer says that a message written just before the end is answered. A probe of the trial copy showed that it is not.
 - Taken out: nothing. No scenario joins two requirements.
+- Reworded, after the unit was opened again: the requirement "The folder of a stopped call is cleared by a later one" of the spec `lending` says that the later call starts after the engine of the stopped one has ended, and that a folder whose engine still runs is left. Reason: an engine that ends made the cleared folder anew.
+- Reworded: its scenario "A call after one that was stopped" runs each call after the engine of the one before it has ended.
+- Written: the scenario "A call while the engine of a killed one still runs", for the clause that a folder whose engine still runs is left.
+- Written: the delta of the spec `command`, which modifies "What a killed run was writing is cleared by the next" with the same condition, and its scenario "A run after one that was killed" runs the second run after the engines of the first have ended. The scenario "Two runs with one folder" is kept as the main spec holds it.
 
 Added:
 
@@ -127,10 +141,15 @@ Added:
 | A `--reach` that another flag follows, and a word that is no flag | | "A wrong call" names both |
 | A signal other than SIGINT, SIGTERM and SIGKILL | | "Each end" names SIGHUP |
 | The folder of a profile stays after a signal | "When the call ends by itself, the folder SHALL be gone", and "The folder of a stopped call is cleared by a later one" | "A call after one that was stopped" |
+| A later call that clears at its end alone, so that the folders of a caller that stops each call by a signal pile up | "SHALL be cleared by a later call at its start", which the second search added to the requirement of `lending` and of `command` | "A call after one that was stopped" asks that one folder is left after the second call was killed |
+| The folder of a call that was stopped before it had an engine | "when no engine of the call that left it runs then", in place of a sentence that named the end of an engine | "A call after one that was stopped", which the sentence treats alike |
+| A run that clears the folder of a killed one at once, while an engine of it still runs | "SHALL leave one into which another run still writes or whose engine still runs", in `command` | "A run while the engines of a killed one still run" |
+| A run writes into a folder beside that of `--out`, and the beginning of its name | | "A run after one that was killed" names the place and the beginning of the name |
 
 Asked:
 
 - None was asked apart. Six behaviors that nothing written answered are answered by the Decisions of this design, and stand in the proposal that is put up for approval: a caller that closes the standard output ("The call ends when its input ends", with the requirement "A caller that reads no more ends the call"); a page that is given a permission without a question, and a file that a page sends ("What a page is refused stays refused until the caller says otherwise"); a host with a port or a scheme ("The caller names the hosts"); an input that ends during the download, and the status after a signal ("The call ends when its input ends").
+- Not asked, from the second search: a run clears a folder beside `--out` that a run with another `--out` left, when its name begins with the name of `--out` and a dot, ends with `.unfinished` and nothing holds its lock, and removes such a folder of a person when it is empty. The tool did so before this unit, and the unit does not change it.
 
 Dropped:
 
@@ -139,4 +158,4 @@ Dropped:
 - A call that clears the folder of the profile of a running comparison: the folders of a call stand beside a name of their own in the temporary folder of the system, and the spec `command` says of the same clearing that a folder into which another run still writes is left.
 - A system other than macOS in "What appears while a page is used": the scenario of the spec `engine` that it follows names macOS alone, and the lists that it reads are those of macOS.
 
-Not searched: the scenarios and the sentences of the table above, the requirement "A caller that reads no more ends the call", and the scenarios "What a page that asks is told", "A page that sends a file", "An input that is closed from the start", "A host that is more than a host" and "A host of each kind". The scenario "Each end" was reworded when the call was built and names no time, as the section on the end of the call says; it was not searched again.
+Not searched: the scenarios and the sentences of the table above, the requirement "A caller that reads no more ends the call", and the scenarios "What a page that asks is told", "A page that sends a file", "An input that is closed from the start", "A host that is more than a host" and "A host of each kind". The scenario "Each end" was reworded when the call was built and names no time, as the section on the end of the call says; it was not searched again. Of the second search: the scenario "A run while the engines of a killed one still run" and the sentences that the table names.
