@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::elements::Sides;
-use crate::engine::pipe::{self, Inbox, Incoming, Start};
+use crate::engine::pipe::{self, Inbox, Incoming, Purpose, Start};
 use crate::hover::HoversOfAScreen;
 use crate::page::{self, Camera, Settings, answers_at};
 use crate::request::{Request, Screen, host_of};
@@ -198,6 +198,7 @@ impl Plan {
         let hosts = hosts.into_iter().filter_map(|origin| host_of(origin));
         let settings = Settings {
             start: Start {
+                purpose: Purpose::HoldingTheTime,
                 program: self.program.clone(),
                 hosts: hosts.map(str::to_string).collect(),
                 without_a_sandbox: self.without_a_sandbox,

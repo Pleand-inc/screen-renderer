@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use std::env;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -14,10 +14,12 @@ use serde::de::DeserializeOwned;
 
 use crate::support::beside_other_runs;
 use crate::support::command::{Ended, command, started};
+use crate::support::told::{Picture, picture_in};
 
 const LONGEST_WAIT_FOR_A_MESSAGE: Duration = Duration::from_mins(1);
 
-pub const HOW_IT_IS_CALLED: &str = "screen-renderer engine --reach <host>... [--no-sandbox]";
+pub const HOW_IT_IS_CALLED: &str =
+    "screen-renderer engine --reach <host>... [--scale <scale>] [--no-sandbox]";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,6 +58,29 @@ struct Evaluated {
 #[derive(Deserialize)]
 struct Value {
     value: String,
+}
+
+#[derive(Deserialize)]
+struct Noted {
+    params: AttachedTarget,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AttachedTarget {
+    session_id: String,
+    target_info: Target,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+#[derive(Deserialize)]
+struct Screenshot {
+    data: String,
 }
 
 #[derive(Deserialize)]
@@ -186,6 +211,41 @@ impl Lent {
 
     pub fn told_by(&mut self, page: &Page, expression: &str) -> String {
         self.evaluated(&page.that_evaluates(expression))
+    }
+
+    pub fn frames_of(&mut self, holder: &Page) -> Vec<Page> {
+        let before = self.heard.len();
+        self.ask::<Nothing>(
+            "Target.setAutoAttach",
+            &holder
+                .parts(r#"{"autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true}"#),
+        );
+        self.told_by(holder, "''");
+        let noted = self.heard[before..].iter().filter(|message| {
+            let heading = heading_of(message);
+            heading.method.as_deref() == Some("Target.attachedToTarget")
+                && heading.session_id.as_ref() == Some(&holder.session)
+        });
+        let noted = noted.map(|message| serde_json::from_str::<Noted>(message).unwrap().params);
+        noted
+            .filter(|noted| noted.target_info.kind == "iframe")
+            .map(|noted| Page {
+                session: noted.session_id,
+            })
+            .collect()
+    }
+
+    pub fn picture_of(&mut self, page: &Page, folder: &Path) -> Picture {
+        let taken = self.ask::<Screenshot>("Page.captureScreenshot", &page.parts("{}"));
+        fs::write(folder.join("picture.txt"), taken.data).unwrap();
+        let decoded = Command::new("base64")
+            .arg("-d")
+            .stdin(File::open(folder.join("picture.txt")).unwrap())
+            .stdout(File::create(folder.join("picture.png")).unwrap())
+            .status()
+            .unwrap();
+        assert!(decoded.success());
+        picture_in(folder, "picture.png")
     }
 
     pub fn answers(&mut self) -> bool {

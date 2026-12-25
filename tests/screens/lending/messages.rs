@@ -1,25 +1,17 @@
 #![cfg(test)]
 
 use std::fmt::Write;
-use std::fs::{self, File};
-use std::process::Command;
 
 use serde::Deserialize;
 
 use crate::support::app::App;
 use crate::support::folder_of;
 use crate::support::lent::{Lent, Nothing, heading_of};
-use crate::support::told::picture_in;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Targets {
     target_infos: Vec<Nothing>,
-}
-
-#[derive(Deserialize)]
-struct Screenshot {
-    data: String,
 }
 
 #[test]
@@ -90,17 +82,9 @@ fn a_picture_of_a_high_page_is_one_line() {
         "Emulation.setDeviceMetricsOverride",
         &page.parts(r#"{"width": 1440, "height": 4000, "deviceScaleFactor": 1, "mobile": false}"#),
     );
-    let taken = lent.ask::<Screenshot>("Page.captureScreenshot", &page.parts("{}"));
-    assert!(taken.data.len() > 10_000_000, "{}", taken.data.len());
-    fs::write(folder.join("picture.txt"), taken.data).unwrap();
-    let decoded = Command::new("base64")
-        .arg("-d")
-        .stdin(File::open(folder.join("picture.txt")).unwrap())
-        .stdout(File::create(folder.join("picture.png")).unwrap())
-        .status()
-        .unwrap();
-    assert!(decoded.success());
-    let picture = picture_in(&folder, "picture.png");
+    let picture = lent.picture_of(&page, &folder);
+    let line = lent.heard.last().unwrap();
+    assert!(line.len() > 10_000_000, "{}", line.len());
     assert_eq!((picture.width, picture.height), (1440, 4000));
     assert_eq!(picture.at(1439, 3999), [17, 34, 51, 255]);
 }
