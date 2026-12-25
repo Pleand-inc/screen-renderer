@@ -19,7 +19,9 @@ use crate::support::command::pids_of_the_engines_of;
 use crate::support::command::{command, ended};
 use crate::support::engines::{VERSION, engine_that_runs, program_at};
 #[cfg(target_os = "macos")]
-use crate::support::engines::{children_of, connections_of, what_appears_of};
+use crate::support::engines::{
+    children_of, connections_of, the_finder_is_seen_in_the_dock, what_appears_of,
+};
 use crate::support::folder_of;
 use crate::support::lent::{Lent, ended_while_the_input_is_open, lending};
 
@@ -118,6 +120,7 @@ fn nothing_appears_is_heard_or_listens_while_a_page_is_used() {
         </script>")
     });
     let nothing = what_appears_of(&[]);
+    assert!(the_finder_is_seen_in_the_dock());
     let mut lent = Lent::beside(&folder);
     let page = lent.page_at(&app.origin);
     for _ in 0..4 {

@@ -12,9 +12,9 @@ use crate::support::command::{
     Ended, command, comparing, ended, hovering, pids_of_the_engines_of, send, started,
     unfinished_in, wait_until,
 };
-#[cfg(target_os = "macos")]
-use crate::support::engines::what_appears_of;
 use crate::support::engines::{VERSION, children_of, connections_of, engine_that_runs};
+#[cfg(target_os = "macos")]
+use crate::support::engines::{the_finder_is_seen_in_the_dock, what_appears_of};
 use crate::support::{Drawing, Trial, folder_of, that_writes};
 
 fn installing(cache: &Path) -> Command {
@@ -251,12 +251,7 @@ fn no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_take
     let app = || App::that_answers(move |_| Answer::page(body).after(1000));
     let trial = Trial::of(app(), app()).on(&["/1", "/2", "/3", "/4"]);
     let nothing = what_appears_of(&[]);
-    let finder = Command::new("pgrep")
-        .args(["-x", "Finder"])
-        .output()
-        .unwrap();
-    let finder = String::from_utf8(finder.stdout).unwrap().trim().to_string();
-    assert!(finder.is_empty() || what_appears_of(&[finder]).contains(" 1 "));
+    assert!(the_finder_is_seen_in_the_dock());
     let mut run = started(&mut comparing(&folder, &trial.request()));
     let mut looked = 0;
     while run.try_wait().unwrap().is_none() {

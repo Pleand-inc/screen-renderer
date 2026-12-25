@@ -59,3 +59,13 @@ pub fn what_appears_of(pids: &[String]) -> String {
     assert!(listed.status.success());
     String::from_utf8(listed.stdout).unwrap().trim().to_string()
 }
+
+#[cfg(target_os = "macos")]
+pub fn the_finder_is_seen_in_the_dock() -> bool {
+    let finder = Command::new("pgrep")
+        .args(["-x", "Finder"])
+        .output()
+        .unwrap();
+    let finder = String::from_utf8(finder.stdout).unwrap().trim().to_string();
+    finder.is_empty() || what_appears_of(&[finder]).contains(" 1 ")
+}
