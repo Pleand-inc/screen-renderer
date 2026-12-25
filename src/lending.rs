@@ -11,6 +11,8 @@ use crate::unfinished::{self, Unfinished};
 
 const NAME_OF_THE_PROFILES: &str = "screen-renderer-engine";
 
+const EACH_NAME_UNDER: &str = "*.";
+
 const LONGEST_LAST_WRITE: Duration = Duration::from_secs(1);
 
 const BETWEEN_LOOKS_AT_THE_LAST_WRITE: Duration = Duration::from_millis(5);
@@ -54,13 +56,25 @@ impl fmt::Display for Failure {
 #[derive(Clone, Debug)]
 pub struct Host(String);
 
+fn is_a_name_or_an_address(text: &str) -> bool {
+    text.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && text
+            .chars()
+            .all(|one| one.is_ascii_alphanumeric() || one == '.' || one == '-')
+}
+
+fn ends_as_a_name(text: &str) -> bool {
+    let last_part = text.rsplit('.').next();
+    last_part.is_some_and(|part| part.contains(|one: char| one.is_ascii_alphabetic()))
+}
+
 impl Host {
     #[must_use]
     pub fn named(text: &str) -> Option<Self> {
-        let is_a_host = text.starts_with(|first: char| first.is_ascii_alphanumeric())
-            && text
-                .chars()
-                .all(|one| one.is_ascii_alphanumeric() || one == '.' || one == '-');
+        let is_a_host = match text.strip_prefix(EACH_NAME_UNDER) {
+            Some(name) => is_a_name_or_an_address(name) && ends_as_a_name(name),
+            None => is_a_name_or_an_address(text),
+        };
         is_a_host.then(|| Self(text.to_string()))
     }
 }
