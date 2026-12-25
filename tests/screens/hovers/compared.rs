@@ -1,12 +1,11 @@
 #![cfg(test)]
 
 use std::collections::BTreeSet;
-use std::fs::{self, OpenOptions};
-use std::path::Path;
+use std::fs;
 
 use crate::support::app::{Answer, App, Asked};
 use crate::support::told::Told;
-use crate::support::{NARROW, Trial, WIDE, folder_of};
+use crate::support::{NARROW, Trial, WIDE};
 
 const RED: [u8; 3] = [255, 0, 0];
 
@@ -20,27 +19,14 @@ fn loads_of(app: &App) -> usize {
     asked.iter().filter(|address| *address == "/").count()
 }
 
-fn number_of_the_load(marks: &Path) -> usize {
-    let mut marked = (1..).filter(|load: &usize| {
-        let mark = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(marks.join(load.to_string()));
-        mark.is_ok()
-    });
-    marked.next().unwrap()
-}
-
 fn by_load(
-    name: &str,
     page: impl Fn(usize) -> String + Clone + Send + 'static,
 ) -> impl Fn(&Asked) -> Answer + Clone + Send + 'static {
-    let marks = folder_of(name);
     move |asked| {
         if asked.path() != "/" {
             return Answer::text("");
         }
-        Answer::page(&page(number_of_the_load(&marks)))
+        Answer::page(&page(asked.times_before + 1))
     }
 }
 
@@ -124,8 +110,7 @@ fn a_link_that_a_longer_text_moved_answers_the_pointer_as_before() {
 #[test]
 fn a_number_that_the_server_writes_anew_beside_a_link_is_no_change_under_the_pointer() {
     let app = |ahead: usize| {
-        let marks = format!("hover-number-beside-loads-{ahead}");
-        App::that_answers(by_load(&marks, move |load| {
+        App::that_answers(by_load(move |load| {
             format!(
                 "<style>a:hover {{ color: rgb(255, 0, 0) }}</style><p>{}</p><a href=/x>More</a>",
                 load + ahead
@@ -205,7 +190,7 @@ fn of_three_alike_buttons_that_the_build_after_adds_one_is_drawn_and_compared_wi
     let hovers = &told.materials.hovers;
     assert_eq!(hovers.len(), 1);
     for path in [&hovers[0].cuts.rest, &hovers[0].cuts.hover] {
-        assert!(told.folder.join(path).is_file(), "{path}");
+        assert!(told.folder().join(path).is_file(), "{path}");
     }
 }
 
@@ -312,9 +297,7 @@ fn a_layer_that_one_load_draws_by_chance_is_no_change() {
         };
         format!("<style>{drawn}</style><a href=/x>More</a>")
     };
-    let after = App::that_answers(by_load("hover-by-chance-loads", move |load| {
-        page(load == 2)
-    }));
+    let after = App::that_answers(by_load(move |load| page(load == 2)));
     let told = Trial::of(App::of_pages(&[("/", &page(false))]), after)
         .with_hovers()
         .told("hover-by-chance");
@@ -324,7 +307,7 @@ fn a_layer_that_one_load_draws_by_chance_is_no_change() {
 #[test]
 fn a_load_of_the_hovers_that_shows_one_color_in_one_build_gives_no_hover() {
     let page = "<style>a:hover { color: rgb(255, 0, 0) }</style><a href=/x>More</a>";
-    let before = App::that_answers(by_load("hover-one-color-loads", move |load| {
+    let before = App::that_answers(by_load(move |load| {
         if load == 2 {
             String::new()
         } else {
@@ -347,13 +330,13 @@ fn noted_where_the_pointer_enters(load: usize, links: &str) -> String {
 #[test]
 fn a_hover_that_differs_is_hovered_alone_in_a_third_load_that_is_told() {
     let style = "<style>a { display: inline-block; height: 20px } a:nth-of-type(1) { width: 60px } a:nth-of-type(2) { width: 70px } a:nth-of-type(3) { width: 80px } a:nth-of-type(4) { width: 90px } .word { display: none } a:hover .word { display: inline } a:hover { color: rgb(0, 0, 255) }</style>";
-    let before = App::that_answers(by_load("hover-third-load-before", move |load| {
+    let before = App::that_answers(by_load(move |load| {
         noted_where_the_pointer_enters(
             load,
             &format!("{style}<a href=/1>A</a><a href=/2>B</a><a href=/3>C</a><a href=/4>D</a>"),
         )
     }));
-    let after = App::that_answers(by_load("hover-third-load-after", move |load| {
+    let after = App::that_answers(by_load(move |load| {
         let word = if load == 1 { "first" } else { "second" };
         noted_where_the_pointer_enters(
             load,
@@ -382,8 +365,7 @@ fn a_hover_that_differs_is_hovered_alone_in_a_third_load_that_is_told() {
 #[test]
 fn a_number_under_the_pointer_that_the_server_writes_anew_differs_at_each_load() {
     let app = |ahead: usize| {
-        let marks = format!("hover-number-under-loads-{ahead}");
-        App::that_answers(by_load(&marks, move |load| {
+        App::that_answers(by_load(move |load| {
             format!(
                 "<style>a {{ display: block; width: 200px }} a:hover::after {{ content: '{}' }}</style><a href=/x>More </a><p>Words</p>",
                 load + ahead
@@ -437,6 +419,6 @@ fn a_menu_that_stays_is_gone_from_the_page_of_the_next_look() {
         let rest = &hover.pictures.rest;
         assert!(!drawn.picture(rest).has(RED), "{rest}");
     }
-    let pictures = fs::read_dir(drawn.folder.join("pictures")).unwrap();
+    let pictures = fs::read_dir(drawn.folder().join("pictures")).unwrap();
     assert_eq!(pictures.count(), 4);
 }

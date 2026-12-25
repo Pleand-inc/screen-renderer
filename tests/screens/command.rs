@@ -92,7 +92,7 @@ fn a_box_as_wide_as_the_window_has_the_width_of_the_look() {
         "<style>body { margin: 0 }</style><div style='width: 100vw; height: 50px; background: #abc'></div>",
     )
     .in_looks(&[NARROW])
-    .told("width");
+    .told("width-of-the-look");
     let picture = told.picture(&told.materials.changes[0].pictures.after);
     assert_eq!(picture.width, 360);
     assert_eq!(picture.at(359, 10), [0xaa, 0xbb, 0xcc, 255]);
@@ -217,7 +217,7 @@ fn a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_starte
             "{named}: {}",
             ended.complained
         );
-        let names = fs::read_dir(&folder).unwrap().count();
+        let names = fs::read_dir(&*folder).unwrap().count();
         assert_eq!(names, 1, "{named}");
     }
 }
@@ -226,7 +226,7 @@ fn a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_starte
 fn a_run_with_a_change_fills_the_folder() {
     let told = Trial::of_bodies("<p>one</p>", "<p>two</p>").told("filled");
     let names = |folder: &str| {
-        let entries = fs::read_dir(told.folder.join(folder)).unwrap();
+        let entries = fs::read_dir(told.folder().join(folder)).unwrap();
         let mut names = entries
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect::<Vec<_>>();
@@ -236,8 +236,8 @@ fn a_run_with_a_change_fills_the_folder() {
     assert_eq!(names(""), ["cuts", "materials.json", "pictures"]);
     assert_eq!(names("cuts"), ["1-after.png", "1-before.png"]);
     assert_eq!(names("pictures"), ["1-1-after.png", "1-1-before.png"]);
-    let parent = told.folder.parent().unwrap();
-    assert_eq!(unfinished_in(parent), Vec::<std::path::PathBuf>::new());
+    let out = told.folder();
+    assert_eq!(unfinished_in(out.parent().unwrap()).len(), 0);
 }
 
 #[test]
@@ -269,7 +269,7 @@ fn a_place_that_cannot_be_used_is_refused_and_left_as_it_is() {
     assert_eq!(fs::read_to_string(&out).unwrap(), "kept");
     fs::remove_file(&out).unwrap();
     fs::write(folder.join("request.json"), &request).unwrap();
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+    fs::set_permissions(&*folder, fs::Permissions::from_mode(0o555)).unwrap();
     let path = folder.join("request.json");
     let ended = ended(
         command(&[
@@ -280,7 +280,7 @@ fn a_place_that_cannot_be_used_is_refused_and_left_as_it_is() {
         ])
         .env("SCREEN_RENDERER_CACHE", &cache),
     );
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&*folder, fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(ended.status, Some(1));
     assert!(
         ended.complained.contains(out.to_str().unwrap()),
@@ -333,7 +333,9 @@ fn a_run_without_a_change_tells_none_and_holds_no_picture() {
         (0, 0)
     );
     assert_eq!(
-        fs::read_dir(told.folder.join("pictures")).unwrap().count(),
+        fs::read_dir(told.folder().join("pictures"))
+            .unwrap()
+            .count(),
         0
     );
 }
@@ -506,6 +508,7 @@ fn what_a_killed_run_left_stays_while_its_engines_run() {
     for engine in &engines {
         send("-KILL", engine);
     }
+    assert!(wait_until(|| pids_of_the_engines_of(&folder).is_empty()));
     assert_eq!((next.status, left), (Some(0), 1), "{}", next.complained);
 }
 

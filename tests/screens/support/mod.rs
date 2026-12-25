@@ -8,14 +8,16 @@ pub mod told;
 
 use std::env;
 use std::fs::{self, File};
-use std::path::{Path, PathBuf};
-use std::process;
+use std::path::Path;
 use std::time::Duration;
 
 use screen_renderer::{Comparison, Failure, HoverOutcome, Hovering, Outcome, compare, hovers};
 
+use crate::folder_of_a_test::FolderOfATest;
 use crate::support::app::App;
 use crate::support::told::{Drawn, Told};
+
+pub use crate::folder_of_a_test::folder_of;
 
 pub const WIDE: &str =
     r#"{ "name": "wide", "width": 1440, "height": 900, "touch": false, "scheme": "light" }"#;
@@ -42,15 +44,6 @@ pub fn hovered(screen: &str) -> String {
     let asked = screen.replacen(" }", r#", "hover": true }"#, 1);
     assert_ne!(asked, screen);
     asked
-}
-
-pub fn folder_of(name: &str) -> PathBuf {
-    let folder = env::temp_dir().join(format!("screen-renderer-{name}-{}", process::id()));
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir(&folder).unwrap();
-    folder
 }
 
 impl Trial {
@@ -124,7 +117,7 @@ impl Trial {
             .tried_in(&folder)
             .unwrap_or_else(|failure| panic!("{failure}"));
         assert_eq!(outcome.materials, folder.join("out/materials.json"));
-        Told::read(folder.join("out"))
+        Told::read(folder)
     }
 }
 
@@ -195,19 +188,19 @@ impl Drawing {
     }
 
     pub fn drawn(&self, name: &str) -> Drawn {
-        drawn_by(&folder_of(name), |folder| self.tried_in(folder))
+        drawn_by(folder_of(name), |folder| self.tried_in(folder))
     }
 
     pub fn drawn_without_other_runs(&self, name: &str) -> Drawn {
         let _alone = without_other_runs();
-        drawn_by(&folder_of(name), |folder| self.run_in(folder))
+        drawn_by(folder_of(name), |folder| self.run_in(folder))
     }
 }
 
-fn drawn_by(folder: &Path, run: impl Fn(&Path) -> Result<HoverOutcome, Failure>) -> Drawn {
-    let outcome = run(folder).unwrap_or_else(|failure| panic!("{failure}"));
+fn drawn_by(folder: FolderOfATest, run: impl Fn(&Path) -> Result<HoverOutcome, Failure>) -> Drawn {
+    let outcome = run(&folder).unwrap_or_else(|failure| panic!("{failure}"));
     assert_eq!(outcome.materials, folder.join("out/materials.json"));
-    Drawn::read(folder.join("out"))
+    Drawn::read(folder)
 }
 
 fn lock_of_the_runs() -> File {

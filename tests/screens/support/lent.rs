@@ -2,7 +2,7 @@
 
 use std::env;
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
@@ -113,7 +113,7 @@ pub struct Lent {
     output: Receiver<String>,
     pub heard: Vec<String>,
     asked: u64,
-    beside: File,
+    _beside: File,
 }
 
 impl Lent {
@@ -133,7 +133,7 @@ impl Lent {
             output,
             heard: Vec::new(),
             asked: 0,
-            beside,
+            _beside: beside,
         }
     }
 
@@ -258,12 +258,22 @@ impl Lent {
         self.ended_by_itself()
     }
 
-    pub fn ended_by_itself(self) -> Ended {
-        let ended = Ended::of(self.call.wait_with_output().unwrap());
-        let said = self.output.iter().map(|line| line + "\n").collect();
-        drop(self.input);
-        drop(self.beside);
-        Ended { said, ..ended }
+    pub fn ended_by_itself(mut self) -> Ended {
+        let mut complained = String::new();
+        let mut errors = self.call.stderr.take().unwrap();
+        errors.read_to_string(&mut complained).unwrap();
+        Ended {
+            status: self.call.wait().unwrap().code(),
+            said: self.output.iter().map(|line| line + "\n").collect(),
+            complained,
+        }
+    }
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        drop(self.input.take());
+        self.call.wait().unwrap();
     }
 }
 

@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
@@ -31,7 +30,8 @@ fn an_input_that_ends_ends_the_engine_and_the_call_without_a_word() {
 #[test]
 fn an_input_that_ends_ends_the_call_of_a_caller_that_leaves_the_output_unread() {
     let _beside = beside_other_runs();
-    let mut call = started(&mut lending(&folder_of("lent-unread"), &["127.0.0.1"]));
+    let folder = folder_of("lent-unread");
+    let mut call = started(&mut lending(&folder, &["127.0.0.1"]));
     let asked = "{\"id\": 1, \"method\": \"Browser.getVersion\"}\n".repeat(2000);
     let mut input = call.stdin.take().unwrap();
     input.write_all(asked.as_bytes()).unwrap();
@@ -48,7 +48,8 @@ fn an_input_that_ends_ends_the_call_of_a_caller_that_leaves_the_output_unread() 
 
 #[test]
 fn an_input_that_ends_waits_for_no_answer() {
-    let mut lent = Lent::beside(&folder_of("lent-no-answer"));
+    let folder = folder_of("lent-no-answer");
+    let mut lent = Lent::beside(&folder);
     let page = lent.empty_page();
     let id = lent.say(
         "Runtime.evaluate",
@@ -81,11 +82,11 @@ fn an_input_that_is_closed_from_the_start_lets_the_engine_be_installed() {
         installed.len() == 1 && installed[0].to_str().unwrap().starts_with(VERSION),
         "{installed:?}"
     );
-    fs::remove_dir_all(cache).unwrap();
 }
 
 fn assert_that_the_end_of_the_engine_ends_the_call(end: impl Fn(&mut Lent)) {
-    let mut lent = Lent::beside(&folder_of("lent-engine-ends"));
+    let folder = folder_of("lent-engine-ends");
+    let mut lent = Lent::beside(&folder);
     assert!(lent.answers());
     end(&mut lent);
     let ended = lent.ended_by_itself();

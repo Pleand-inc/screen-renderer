@@ -277,13 +277,13 @@ pub fn installed_engine() -> Result<PathBuf, Failure> {
 mod tests {
     use std::io::Write;
     use std::net::TcpListener;
-    use std::process;
     use std::thread;
 
     use super::{
         Archive, Duration, Failure, NAME, Path, PathBuf, VERSION, archive_for, cache_of, engine_in,
         fs, sum_of,
     };
+    use crate::folder_of_a_test::folder_of;
 
     fn archive_at(address: String, sum: &'static str) -> Archive {
         Archive {
@@ -292,15 +292,6 @@ mod tests {
             sum,
             longest_silence: Duration::from_secs(1),
         }
-    }
-
-    fn folder_of_the_test(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("archive-{name}-{}", process::id()));
-        if folder.exists() {
-            fs::remove_dir_all(&folder).unwrap();
-        }
-        fs::create_dir(&folder).unwrap();
-        folder
     }
 
     fn zip() -> Vec<u8> {
@@ -373,7 +364,7 @@ mod tests {
 
     #[test]
     fn an_engine_is_installed_once_beside_one_of_another_version() {
-        let folder = folder_of_the_test("once");
+        let folder = folder_of("archive-once");
         let cache = folder.join("cache");
         fs::create_dir_all(cache.join("1.0-test")).unwrap();
         fs::write(folder.join("a.zip"), zip()).unwrap();
@@ -388,12 +379,11 @@ mod tests {
         fs::remove_file(folder.join("a.zip")).unwrap();
         assert_eq!(engine_in(&cache, &archive).unwrap(), program);
         assert_eq!(files_in(&cache), 2);
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn an_archive_with_another_sum_leaves_no_engine() {
-        let folder = folder_of_the_test("sum");
+        let folder = folder_of("archive-sum");
         let mut other = zip();
         other[60] ^= 1;
         fs::write(folder.join("a.zip"), &other).unwrap();
@@ -409,12 +399,11 @@ mod tests {
             "{refusal}"
         );
         assert_eq!(files_in(&folder.join("cache")), 0);
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn a_host_that_cannot_be_reached_and_one_that_falls_silent_leave_no_engine() {
-        let folder = folder_of_the_test("silent");
+        let folder = folder_of("archive-silent");
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let silent = format!("http://{}/a.zip", listener.local_addr().unwrap());
         let host = thread::spawn(move || {
@@ -436,6 +425,5 @@ mod tests {
             assert_eq!(files_in(&folder.join("cache")), 0);
         }
         host.join().unwrap();
-        fs::remove_dir_all(folder).unwrap();
     }
 }

@@ -73,7 +73,7 @@ fn a_file_that_a_page_sends_is_not_kept() {
         headers: format!("content-disposition: attachment; filename={sent}\r\n"),
         ..Answer::to_download()
     });
-    let mut lent = Lent::of(lending(&folder, &["127.0.0.1"]).current_dir(&folder));
+    let mut lent = Lent::of(lending(&folder, &["127.0.0.1"]).current_dir(&*folder));
     let page = lent.empty_page();
     let params = format!(r#"{{"url": "{}/file"}}"#, app.origin);
     lent.ask::<Nothing>("Page.navigate", &page.parts(&params));

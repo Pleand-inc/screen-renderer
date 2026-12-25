@@ -243,7 +243,7 @@ fn a_link_whose_middle_is_covered_is_not_hovered() {
         ("Covered", "covered")
     );
     for folder in ["pictures", "cuts"] {
-        for entry in fs::read_dir(drawn.folder.join(folder)).unwrap() {
+        for entry in fs::read_dir(drawn.folder().join(folder)).unwrap() {
             let name = format!("{folder}/{}", entry.unwrap().file_name().to_str().unwrap());
             assert!(!drawn.picture(&name).has([255, 0, 0]), "{name}");
         }
@@ -483,7 +483,7 @@ fn the_kind_after_a_menu_that_stays_is_drawn_in_no_picture() {
     .drawn("hovers-after-a-menu");
     assert_eq!(drawn.texts(), ["One"]);
     for folder in ["pictures", "cuts"] {
-        for entry in fs::read_dir(drawn.folder.join(folder)).unwrap() {
+        for entry in fs::read_dir(drawn.folder().join(folder)).unwrap() {
             let name = format!("{folder}/{}", entry.unwrap().file_name().to_str().unwrap());
             assert!(!drawn.picture(&name).has([255, 0, 0]), "{name}");
         }

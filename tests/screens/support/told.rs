@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use crate::folder_of_a_test::FolderOfATest;
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 pub struct Place {
     pub top: i64,
@@ -199,7 +201,7 @@ pub struct Materials {
 }
 
 pub struct Told {
-    pub folder: PathBuf,
+    of_the_test: FolderOfATest,
     pub materials: Materials,
 }
 
@@ -297,19 +299,26 @@ pub struct MaterialsOfOneBuild {
 }
 
 pub struct Drawn {
-    pub folder: PathBuf,
+    of_the_test: FolderOfATest,
     pub materials: MaterialsOfOneBuild,
 }
 
 impl Drawn {
-    pub fn read(folder: PathBuf) -> Self {
-        let text = fs::read_to_string(folder.join("materials.json")).unwrap();
+    pub fn read(of_the_test: FolderOfATest) -> Self {
+        let text = fs::read_to_string(of_the_test.join("out/materials.json")).unwrap();
         let materials = serde_json::from_str(&text).unwrap();
-        Self { folder, materials }
+        Self {
+            of_the_test,
+            materials,
+        }
+    }
+
+    pub fn folder(&self) -> PathBuf {
+        self.of_the_test.join("out")
     }
 
     pub fn picture(&self, name: &str) -> Picture {
-        picture_in(&self.folder, name)
+        picture_in(&self.folder(), name)
     }
 
     pub fn texts(&self) -> Vec<String> {
@@ -375,14 +384,21 @@ impl Picture {
 }
 
 impl Told {
-    pub fn read(folder: PathBuf) -> Self {
-        let text = fs::read_to_string(folder.join("materials.json")).unwrap();
+    pub fn read(of_the_test: FolderOfATest) -> Self {
+        let text = fs::read_to_string(of_the_test.join("out/materials.json")).unwrap();
         let materials = serde_json::from_str(&text).unwrap();
-        Self { folder, materials }
+        Self {
+            of_the_test,
+            materials,
+        }
+    }
+
+    pub fn folder(&self) -> PathBuf {
+        self.of_the_test.join("out")
     }
 
     pub fn picture(&self, name: &str) -> Picture {
-        picture_in(&self.folder, name)
+        picture_in(&self.folder(), name)
     }
 
     pub fn kinds(&self) -> Vec<String> {

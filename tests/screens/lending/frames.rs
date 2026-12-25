@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+use std::path::Path;
+
 use crate::support::app::{Answer, App};
 use crate::support::folder_of;
 use crate::support::lent::{Lent, Nothing, Page, lending};
@@ -9,8 +11,8 @@ const ANOTHER_HOST: &str = "my-app.localhost";
 const OF_ANOTHER_HOST: &str =
     "<script>const another = 'http://my-app.localhost:' + location.port;</script>";
 
-fn lent_to_two_hosts(name: &str) -> Lent {
-    Lent::of(&mut lending(&folder_of(name), &["127.0.0.1", ANOTHER_HOST]))
+fn lent_to_two_hosts(folder: &Path) -> Lent {
+    Lent::of(&mut lending(folder, &["127.0.0.1", ANOTHER_HOST]))
 }
 
 fn texts_of(lent: &mut Lent, frames: &[Page]) -> Vec<String> {
@@ -45,7 +47,8 @@ fn a_frame_of_another_site_and_a_sandboxed_one_each_have_a_target() {
         ("/with-its-origin", "sandboxed with its origin"),
         ("/own", "own"),
     ]);
-    let mut lent = lent_to_two_hosts("lent-frames");
+    let folder = folder_of("lent-frames");
+    let mut lent = lent_to_two_hosts(&folder);
     let page = lent.page_at(&app.origin);
     let frames = lent.frames_of(&page);
     assert_eq!(
@@ -69,7 +72,8 @@ fn a_frame_in_a_frame_of_another_site_is_a_target_of_the_outer_frame() {
         ),
         ("/inner", "inner"),
     ]);
-    let mut lent = lent_to_two_hosts("lent-frame-in-a-frame");
+    let folder = folder_of("lent-frame-in-a-frame");
+    let mut lent = lent_to_two_hosts(&folder);
     let page = lent.page_at(&app.origin);
     let outer = lent.frames_of(&page);
     assert_eq!(texts_of(&mut lent, &outer), ["outer"]);
@@ -113,7 +117,8 @@ fn a_frame_that_is_kept_apart_takes_each_size_that_the_page_gives_it() {
         ),
         ("/text", &frame),
     ]);
-    let mut lent = lent_to_two_hosts("lent-sizes");
+    let folder = folder_of("lent-sizes");
+    let mut lent = lent_to_two_hosts(&folder);
     let page = lent.page_at(&app.origin);
     for width in [1200, 360].repeat(5) {
         let params = format!(

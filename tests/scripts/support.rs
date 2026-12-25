@@ -2,8 +2,10 @@
 
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
+
+use crate::folder_of_a_test::FolderOfATest;
 
 pub const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -43,26 +45,10 @@ pub fn tracked_files() -> Vec<String> {
     listed.said.lines().map(str::to_string).collect()
 }
 
-pub struct FolderOfATest(pub PathBuf);
-
 impl FolderOfATest {
-    pub fn at(path: PathBuf) -> Self {
-        if path.exists() {
-            fs::remove_dir_all(&path).unwrap();
-        }
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
     pub fn write(&self, path: &str, text: &str) {
-        let path = self.0.join(path);
+        let path = self.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
-    }
-}
-
-impl Drop for FolderOfATest {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
     }
 }

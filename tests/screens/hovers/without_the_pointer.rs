@@ -67,7 +67,7 @@ fn the_hovers_move_the_pointer_of_the_engine_by_nothing() {
     .in_looks(&[WIDE, NARROW])
     .drawn("hover-moves-of-the-pointer");
     assert_eq!(drawn.texts().len(), 6);
-    for entry in fs::read_dir(drawn.folder.join("pictures")).unwrap() {
+    for entry in fs::read_dir(drawn.folder().join("pictures")).unwrap() {
         let name = format!("pictures/{}", entry.unwrap().file_name().to_str().unwrap());
         assert!(!drawn.picture(&name).has([255, 0, 0]), "{name}");
     }
