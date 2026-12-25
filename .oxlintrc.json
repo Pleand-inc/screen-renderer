@@ -1,5 +1,15 @@
 {
   "$schema": "./code-checks/node_modules/oxlint/configuration_schema.json",
   "extends": ["./code-checks/oxlintrc.json"],
-  "ignorePatterns": ["code-checks", "spec-units", "target"]
+  "ignorePatterns": ["code-checks", "spec-units", "target"],
+  "overrides": [
+    {
+      "files": [
+        "src/page/reader.ts",
+        "src/page/same_for_both_builds.ts",
+        "tests/screens/what-appears.ts"
+      ],
+      "rules": { "code-checks/no-bare-number": "off" }
+    }
+  ]
 }

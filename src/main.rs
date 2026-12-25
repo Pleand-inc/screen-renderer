@@ -3,18 +3,24 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use screen_renderer::{
-    Comparison, HoverOutcome, Hovering, Outcome, VERSION_OF_THE_ENGINE, compare, hovers, install,
+    Comparison, Host, HoverOutcome, Hovering, Lending, Outcome, VERSION_OF_THE_ENGINE, compare,
+    hovers, install, lend,
 };
 
 const HOW_IT_IS_CALLED: &str = "\
 screen-renderer compare <request> --out <folder> [--no-sandbox]
 screen-renderer hovers <request> --out <folder> [--no-sandbox]
+screen-renderer engine --reach <host>... [--no-sandbox]
 screen-renderer install
-screen-renderer --version";
+screen-renderer --version
+
+`--reach` is given once for each host, a name or an IP address of version 4 without a port.
+`*.` before a name stands for each name under that name.";
 
 enum Call {
     Compare(Comparison),
     Hovers(Hovering),
+    Engine(Lending),
     Install,
     Version,
 }
@@ -49,11 +55,31 @@ fn hovering_in(words: &[String]) -> Option<Hovering> {
     })
 }
 
+fn lending_in(words: &[String]) -> Option<Lending> {
+    let (mut hosts, mut without_a_sandbox) = (Vec::new(), false);
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--reach" => hosts.push(Host::named(words.next()?)?),
+            "--no-sandbox" => without_a_sandbox = true,
+            _ => return None,
+        }
+    }
+    if hosts.is_empty() {
+        return None;
+    }
+    Some(Lending {
+        hosts,
+        without_a_sandbox,
+    })
+}
+
 fn call_in(words: &[String]) -> Option<Call> {
     let (first, rest) = words.split_first()?;
     match first.as_str() {
         "compare" => comparison_in(rest).map(Call::Compare),
         "hovers" => hovering_in(rest).map(Call::Hovers),
+        "engine" => lending_in(rest).map(Call::Engine),
         "install" if rest.is_empty() => Some(Call::Install),
         "--version" if rest.is_empty() => Some(Call::Version),
         _ => None,
@@ -96,18 +122,23 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     let answer = match call {
-        Call::Compare(comparison) => compare(&comparison).map(|outcome| line_of(&outcome)),
-        Call::Hovers(hovering) => hovers(&hovering).map(|outcome| line_of_the_hovers(&outcome)),
-        Call::Install => install().map(|engine| engine.display().to_string()),
-        Call::Version => Ok(format!(
+        Call::Compare(comparison) => compare(&comparison).map(|outcome| Some(line_of(&outcome))),
+        Call::Hovers(hovering) => {
+            hovers(&hovering).map(|outcome| Some(line_of_the_hovers(&outcome)))
+        }
+        Call::Engine(lending) => lend(&lending).map(|()| None),
+        Call::Install => install().map(|engine| Some(engine.display().to_string())),
+        Call::Version => Ok(Some(format!(
             "screen-renderer {} ({})\nchrome-headless-shell {VERSION_OF_THE_ENGINE}",
             env!("CARGO_PKG_VERSION"),
             env!("SCREEN_RENDERER_COMMIT"),
-        )),
+        ))),
     };
     match answer {
         Ok(text) => {
-            println!("{text}");
+            if let Some(text) = text {
+                println!("{text}");
+            }
             ExitCode::SUCCESS
         }
         Err(failure) => {

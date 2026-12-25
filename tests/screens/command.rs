@@ -4,7 +4,8 @@ use std::thread;
 
 use crate::support::app::{Answer, App};
 use crate::support::command::{
-    command, comparing, ended, pids_of_the_engines_of, send, started, unfinished_in, wait_until,
+    command, comparing, ended, nothing_holds_what_is_left_in, pids_of_the_engines_of, send,
+    started, unfinished_in, wait_until,
 };
 use crate::support::{NARROW, Trial, WIDE, folder_of, screen, that_writes};
 
@@ -476,11 +477,36 @@ fn what_a_killed_run_left_is_cleared_by_the_next() {
     run.kill().unwrap();
     run.wait().unwrap();
     assert!(!folder.join("out").exists());
-    assert_eq!(unfinished_in(&folder).len(), 1);
+    let [left] = &unfinished_in(&folder)[..] else {
+        panic!("not one folder of a run")
+    };
+    let name = left.file_name().unwrap().to_str().unwrap();
+    assert!(name.starts_with("out."), "{name}");
+    assert!(wait_until(|| nothing_holds_what_is_left_in(&folder)));
     let next = ended(&mut comparing(&folder, &trial.request()));
     assert_eq!(next.status, Some(0), "{}", next.complained);
     assert!(folder.join("out/materials.json").exists());
     assert_eq!(unfinished_in(&folder).len(), 0);
+}
+
+#[test]
+fn what_a_killed_run_left_stays_while_its_engines_run() {
+    let folder = folder_of("killed-held");
+    let trial = slow_trial();
+    let mut run = started(&mut comparing(&folder, &trial.request()));
+    assert!(wait_until(|| !trial.before.asked_for().is_empty()));
+    let engines = pids_of_the_engines_of(&folder);
+    for engine in &engines {
+        send("-STOP", engine);
+    }
+    run.kill().unwrap();
+    run.wait().unwrap();
+    let next = ended(&mut comparing(&folder, &trial.request()));
+    let left = unfinished_in(&folder).len();
+    for engine in &engines {
+        send("-KILL", engine);
+    }
+    assert_eq!((next.status, left), (Some(0), 1), "{}", next.complained);
 }
 
 #[test]
