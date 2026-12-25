@@ -14,7 +14,8 @@ screen-renderer engine --reach <host>... [--no-sandbox]
 screen-renderer install
 screen-renderer --version
 
-`--reach` is given once for each host, a name or an IP address of version 4 without a port.";
+`--reach` is given once for each host, a name or an IP address of version 4 without a port.
+`*.` before a name stands for each name under that name.";
 
 enum Call {
     Compare(Comparison),

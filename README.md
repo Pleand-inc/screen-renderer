@@ -70,7 +70,7 @@ screen-renderer engine --reach 127.0.0.1 --reach my-app.localhost
 {"id":1,"method":"Target.createTarget","params":{"url":"http://127.0.0.1:4001/"}}
 ```
 
-The caller gets an engine without a window, a sound or a port, with an empty profile of its own that is gone when the call ends by itself. A page is refused each permission that it asks for, and a file that it sends is not kept, until a message of the caller says otherwise. `--reach` is given once for each host, a name or an IP address of version 4 without a scheme or a port: the engine reaches every port of these hosts, and no other host. Several calls can run at once, each with an engine of its own.
+The caller gets an engine without a window, a sound or a port, with an empty profile of its own that is gone when the call ends by itself. A page is refused each permission that it asks for, and a file that it sends is not kept, until a message of the caller says otherwise. `--reach` is given once for each host, a name or an IP address of version 4 without a scheme or a port: the engine reaches every port of these hosts, and no other host. `*.` before a name, as in `--reach '*.localhost'`, stands for each name under that name and not for the name itself. Several calls can run at once, each with an engine of its own.
 
 The call ends with 0 when its standard input ends, without waiting for an answer: read each answer that you need before you close the input. It ends with 1 when the engine ends before the input does, when a message cannot be written because the caller closed the standard output, and when the engine cannot be installed. What a call left that was stopped by a signal or killed is cleared by a later one that starts when the engine of that call runs no more.
 
