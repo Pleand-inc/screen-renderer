@@ -2,7 +2,6 @@
 
 use std::fs;
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
@@ -13,9 +12,10 @@ use crate::support::command::{
     Ended, command, comparing, ended, hovering, pids_of_the_engines_of, send, started,
     unfinished_in, wait_until,
 };
+#[cfg(target_os = "macos")]
+use crate::support::engines::what_appears_of;
+use crate::support::engines::{VERSION, children_of, connections_of, engine_that_runs};
 use crate::support::{Drawing, Trial, folder_of, that_writes};
-
-const VERSION: &str = "159.0.8154.112";
 
 fn installing(cache: &Path) -> Command {
     let mut command = command(&["install"]);
@@ -206,28 +206,6 @@ fn another_port_of_the_host_is_asked() {
     );
 }
 
-fn children_of(pids: &[String]) -> Vec<String> {
-    let listed = Command::new("pgrep")
-        .args(["-P", &pids.join(",")])
-        .output()
-        .unwrap();
-    let listed = String::from_utf8(listed.stdout).unwrap();
-    listed.lines().map(str::to_string).collect()
-}
-
-fn connections_of(pids: &[String]) -> Vec<String> {
-    let listed = Command::new("lsof")
-        .args(["-nP", "-i", "-a", "-Fn", "-p", &pids.join(",")])
-        .output()
-        .unwrap();
-    let names = String::from_utf8(listed.stdout).unwrap();
-    names
-        .lines()
-        .filter_map(|line| line.strip_prefix('n'))
-        .map(str::to_string)
-        .collect()
-}
-
 #[test]
 fn the_engine_listens_on_no_port_and_connects_to_the_two_apps_alone() {
     let folder = folder_of("connections");
@@ -262,18 +240,6 @@ fn the_engine_listens_on_no_port_and_connects_to_the_two_apps_alone() {
 }
 
 #[cfg(target_os = "macos")]
-fn what_appears_of(pids: &[String]) -> String {
-    let script = concat!(env!("OUT_DIR"), "/what-appears.js");
-    let listed = Command::new("osascript")
-        .args(["-l", "JavaScript", script])
-        .args(pids)
-        .output()
-        .unwrap();
-    assert!(listed.status.success());
-    String::from_utf8(listed.stdout).unwrap().trim().to_string()
-}
-
-#[cfg(target_os = "macos")]
 #[test]
 fn no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_taken() {
     let folder = folder_of("appears");
@@ -303,21 +269,6 @@ fn no_window_no_icon_in_the_dock_and_no_question_appears_while_pictures_are_take
     }
     assert!(run.wait().unwrap().success());
     assert!(looked > 1, "{looked}");
-}
-
-fn engine_that_runs(cache: &Path, script: &str) {
-    let platform = match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => "mac-arm64",
-        ("macos", _) => "mac-x64",
-        (_, "aarch64") => "linux-arm64",
-        (_, _) => "linux64",
-    };
-    let program = cache.join(format!(
-        "{VERSION}-{platform}/chrome-headless-shell-{platform}/chrome-headless-shell"
-    ));
-    fs::create_dir_all(program.parent().unwrap()).unwrap();
-    fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[test]

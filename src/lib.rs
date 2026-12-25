@@ -1,6 +1,7 @@
 mod elements;
 mod engine;
 mod hover;
+mod lending;
 mod materials;
 mod page;
 mod place;
@@ -28,6 +29,7 @@ use run::{Comparing, HoveringAlone, Plan, check_the_apps};
 use unfinished::Unfinished;
 
 pub use engine::archive::VERSION as VERSION_OF_THE_ENGINE;
+pub use lending::{Host, Lending};
 
 const NAME_OF_THE_MATERIALS: &str = "materials.json";
 
@@ -42,6 +44,7 @@ pub enum Failure {
     Unfinished(unfinished::Failure),
     Run(run::Failure),
     Files(files::Failure),
+    Lending(lending::Failure),
     Clock(SystemTimeError),
     NothingCompared { address: String, reason: String },
     NothingDrawn { address: String, reason: String },
@@ -63,6 +66,7 @@ impl fmt::Display for Failure {
             Self::Unfinished(cause) => cause.fmt(formatter),
             Self::Run(cause) => cause.fmt(formatter),
             Self::Files(cause) => cause.fmt(formatter),
+            Self::Lending(cause) => cause.fmt(formatter),
             Self::Clock(cause) => write!(formatter, "the clock of the system is wrong: {cause}"),
             Self::NothingCompared { address, reason } => write!(
                 formatter,
@@ -154,6 +158,10 @@ fn milliseconds_now() -> Result<u64, Failure> {
 
 pub fn install() -> Result<PathBuf, Failure> {
     installed_engine().map_err(Failure::Archive)
+}
+
+pub fn lend(lending: &Lending) -> Result<(), Failure> {
+    lending::lend(install()?, lending).map_err(Failure::Lending)
 }
 
 fn request_read(

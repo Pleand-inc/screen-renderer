@@ -223,6 +223,10 @@ impl Engine {
             }
             thread::sleep(BETWEEN_LOOKS_AT_THE_END);
         }
+        self.end_at_once()
+    }
+
+    pub fn end_at_once(&mut self) -> Result<(), Failure> {
         self.child.kill().map_err(Failure::NotStarted)?;
         self.child.wait().map_err(Failure::NotStarted)?;
         Ok(())
@@ -236,11 +240,14 @@ impl Engine {
         self.traffic.remove(session);
     }
 
-    fn send(&mut self, question: &impl Serialize) -> Result<(), Failure> {
-        let mut text = serde_json::to_vec(question).map_err(Failure::NotUnderstood)?;
-        text.push(0);
+    pub fn tell(&mut self, mut message: Vec<u8>) -> Result<(), Failure> {
+        message.push(0);
         let to = self.child.stdin.as_mut().ok_or(Failure::Ended)?;
-        to.write_all(&text).map_err(Failure::NotTold)
+        to.write_all(&message).map_err(Failure::NotTold)
+    }
+
+    fn send(&mut self, question: &impl Serialize) -> Result<(), Failure> {
+        self.tell(serde_json::to_vec(question).map_err(Failure::NotUnderstood)?)
     }
 }
 

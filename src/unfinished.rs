@@ -3,7 +3,8 @@ use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::process;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const ENDING: &str = ".unfinished";
 
@@ -12,6 +13,10 @@ const STARTING: &str = ".starting";
 const LOCK: &str = "lock";
 
 const RESULT: &str = "result";
+
+const LONGEST_LAST_WRITES: Duration = Duration::from_secs(2);
+
+const BETWEEN_REMOVALS: Duration = Duration::from_millis(5);
 
 #[derive(Debug)]
 pub enum Failure {
@@ -59,11 +64,25 @@ fn or_gone(done: io::Result<()>) -> io::Result<()> {
     }
 }
 
+fn remove_also_while_an_engine_that_ends_writes(folder: &Path) -> io::Result<()> {
+    let limit = Instant::now() + LONGEST_LAST_WRITES;
+    loop {
+        match fs::remove_dir_all(folder) {
+            Err(cause)
+                if cause.kind() == ErrorKind::DirectoryNotEmpty && Instant::now() < limit =>
+            {
+                thread::sleep(BETWEEN_REMOVALS);
+            }
+            removed => return or_gone(removed),
+        }
+    }
+}
+
 fn clear_and_let_go_of_the_lock_at_last(folder: &Path) -> io::Result<()> {
     for entry in fs::read_dir(folder)? {
         let path = entry?.path();
         if path.file_name().is_some_and(|name| name != LOCK) {
-            or_gone(fs::remove_dir_all(path))?;
+            remove_also_while_an_engine_that_ends_writes(&path)?;
         }
     }
     fs::remove_file(folder.join(LOCK))?;
@@ -167,9 +186,8 @@ impl Unfinished {
 mod tests {
     use std::fs;
     use std::path::PathBuf;
-    use std::thread;
 
-    use super::{File, Path, Unfinished, process};
+    use super::{Duration, File, Instant, Path, Unfinished, process, thread};
 
     fn folder_of_the_test(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("{name}-{}", process::id()));
@@ -239,6 +257,32 @@ mod tests {
             names_in(&folder),
             ["changes.2.unfinished", "changes.3", "other.1.unfinished"]
         );
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_an_ended_run_left_is_cleared_while_its_engine_still_writes_there() {
+        let folder = folder_of_the_test("unfinished-still-written");
+        let result = folder.join("changes.1.unfinished/result");
+        fs::create_dir_all(&result).unwrap();
+        File::create(folder.join("changes.1.unfinished/lock")).unwrap();
+        let many = result.join("200");
+        let end = Instant::now() + Duration::from_millis(300);
+        let engine = thread::spawn(move || {
+            let mut written = 0;
+            while Instant::now() < end && fs::write(result.join(written.to_string()), "1").is_ok() {
+                written += 1;
+            }
+        });
+        while !many.exists() {
+            thread::yield_now();
+        }
+        Unfinished::beside(&folder.join("changes"))
+            .unwrap()
+            .discard()
+            .unwrap();
+        engine.join().unwrap();
+        assert_eq!(names_in(&folder), Vec::<String>::new());
         fs::remove_dir_all(folder).unwrap();
     }
 

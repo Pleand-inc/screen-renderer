@@ -2,6 +2,8 @@
 
 pub mod app;
 pub mod command;
+pub mod engines;
+pub mod lent;
 pub mod told;
 
 use std::env;

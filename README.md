@@ -1,6 +1,6 @@
 # screen-renderer
 
-`screen-renderer` takes the pictures of the screens of a web app before and after a change, finds what differs, and writes the materials from which an AI agent judges the change and tells a person about it. It also draws the screens of one build at rest and with the pointer over each kind of element that can be pressed, so that an agent can review how they answer the pointer.
+`screen-renderer` takes the pictures of the screens of a web app before and after a change, finds what differs, and writes the materials from which an AI agent judges the change and tells a person about it. It also draws the screens of one build at rest and with the pointer over each kind of element that can be pressed, so that an agent can review how they answer the pointer. And it lends its engine to a program, such as the tests of a web app, that speaks to a page itself.
 
 It is made for agents. It draws with the engine of Chrome and opens no window. It knows nothing of your app: the caller builds and starts both builds, and names the screens.
 
@@ -50,7 +50,8 @@ The request of `hovers` names one running build as `app`, and the looks, the sce
 | --- | --- |
 | `screen-renderer compare <request> --out <folder>` | Compares, and writes the folder |
 | `screen-renderer hovers <request> --out <folder>` | Draws each screen at rest and with the pointer over the first element of each kind, and writes the folder |
-| `screen-renderer install` | Downloads the engine, about 106 MB, and prints where it is. The first comparison does it too |
+| `screen-renderer engine --reach <host>...` | Starts the engine and passes the messages of its protocol between the caller and the engine |
+| `screen-renderer install` | Downloads the engine, about 106 MB, and prints where it is. The first call that needs the engine does it too |
 | `screen-renderer --version` | Prints the version of the tool and of the engine |
 
 An element can be pressed when it is a link, a button, a control of a form, a `summary` or a `label`, when its role is one of those, when it takes the focus by `tabindex`, or when it sets the pointer of a hand that the element around it does not set. Elements of one screen in one look with the same tag, the same styles and the same size at rest are one kind.
@@ -59,7 +60,21 @@ An element is hovered without the pointer of the engine. The element that the mi
 
 A screen with `"hover": true` that stands in both builds is hovered in each look without a touch screen: on the pages of the second load of that look, where its pictures differed at the first load, and on a load once more in each build where they did not. The elements of the two builds are paired as for the differences, and the first pair of each pair of kinds is hovered. Under each hover the tool reads the boxes, counted from the corner of the hovered element, the texts, the styles of the elements and of their `::before` and `::after`, and what a `canvas` shows, and holds that against the same reading at rest. A pair whose readings change the same in both builds is done without a picture. For a pair that changes otherwise, both builds are pictured while it is hovered; what the pointer changes is then the points that differ from the picture at rest, counted from the corner of the element, and a hover differs when that differs between the builds. Where one differs, both builds are loaded a third time, those pairs alone are hovered, and a difference that this load shows too is told as a change with the state `hover`. Of the elements of the build after without a pair, the first of each kind is drawn and held under `hovers`. A screen with `"hover": true` in the build after alone has its hovers drawn and held the same way.
 
-A run ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
+The caller of `engine` runs it as a process and speaks the [DevTools protocol](https://chromedevtools.github.io/devtools-protocol/) over its pipes. Each line of the standard input goes to the engine as one message, and each message of the engine comes as one line of the standard output, which holds nothing else. What the tool itself says is on the standard error.
+
+```sh
+screen-renderer engine --reach 127.0.0.1 --reach my-app.localhost
+```
+
+```json
+{"id":1,"method":"Target.createTarget","params":{"url":"http://127.0.0.1:4001/"}}
+```
+
+The caller gets an engine without a window, a sound or a port, with an empty profile of its own that is gone when the call ends by itself. A page is refused each permission that it asks for, and a file that it sends is not kept, until a message of the caller says otherwise. `--reach` is given once for each host, a name or an IP address of version 4 without a scheme or a port: the engine reaches every port of these hosts, and no other host. Several calls can run at once, each with an engine of its own.
+
+The call ends with 0 when its standard input ends, without waiting for an answer: read each answer that you need before you close the input. It ends with 1 when the engine ends before the input does, when a message cannot be written because the caller closed the standard output, and when the engine cannot be installed. What a call left that was stopped by a signal or killed is cleared by a later one.
+
+A run of `compare` or `hovers` ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and each call ends with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
 
 ## The folder
 
@@ -97,7 +112,8 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 ## What it does not do
 
 - It finds no screens, gives no verdict, calls no AI and makes no page for a person.
-- It does not press, type, scroll or give the focus.
+- It does not press, type, scroll or give the focus. A caller of `engine` can do so with its own messages.
+- `engine` gives no client of the protocol for any language, does not read the messages, does not hold the time of a page as `compare` does, does not start the app, and reaches no host that is given as an IP address of version 6. What a message changes in the engine after its start is the caller's.
 - In `compare` it hovers the first pair of each pair of kinds alone, so a pair that answers the pointer in another way than the first of its kinds is missed. A screen in the build before alone has no hover.
 - It hovers the first element of each kind alone, at the middle of the element. An element that looks as the first of its kind at rest and answers the pointer in another way is missed.
 - When the page does not come back to what it was at rest after a hover ended, such as with a menu that stays open, the elements that are left on that page are not hovered.
@@ -107,7 +123,7 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 - One load gives the first pictures of all looks, so a part that a screen draws only when it is loaded in another look than the first is missed.
 - It reads no element inside an svg, a frame or a shadow root, and no text that a style sheet writes. A change there is told with its pictures and without a value.
 - A look stands for no phone: the user agent and the density of the pixels are the same in each.
-- The engine reaches the hosts of the two builds and no other, so a font or a picture from another host is not drawn.
+- In `compare` and `hovers` the engine reaches the hosts of the builds and no other, so a font or a picture from another host is not drawn.
 
 ## Working on it
 
