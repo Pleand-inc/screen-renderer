@@ -56,6 +56,18 @@ fn a_page_that_is_higher_than_its_window_shows_no_scrollbar() {
 }
 
 #[test]
+fn a_page_is_told_that_the_computer_has_a_mouse() {
+    let folder = folder_of("lent-mouse");
+    let mut lent = Lent::beside(&folder);
+    let page = lent.empty_page();
+    let told = lent.told_by(
+        &page,
+        "['hover: hover', 'any-hover: hover', 'pointer: fine', 'any-pointer: fine', 'any-pointer: coarse'].map(asked => matchMedia(`(${asked})`).matches).join(' ')",
+    );
+    assert_eq!(told, "true true true true false");
+}
+
+#[test]
 fn an_engine_that_the_cache_does_not_hold_is_downloaded_before_it_is_lent() {
     let folder = folder_of("lent-without-the-engine");
     for others in [&[][..], &["1.0.0.0-mac-arm64"]] {

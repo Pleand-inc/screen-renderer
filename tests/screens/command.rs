@@ -75,6 +75,26 @@ fn a_look_has_its_pointer_and_its_scheme_and_nothing_of_the_other() {
 }
 
 #[test]
+fn a_look_without_a_touch_screen_has_a_mouse_and_one_with_it_has_none() {
+    let touch = WIDE.replace("wide", "touch").replace("false", "true");
+    let told = Trial::of_bodies(
+        "<p>-</p>",
+        &that_writes("['hover: hover', 'any-hover: hover', 'pointer: fine', 'any-pointer: fine'].map(asked => matchMedia(`(${asked})`).matches).join(' ')"),
+    )
+    .in_looks(&[WIDE, &touch])
+    .told("mouse");
+    let texts = told
+        .materials
+        .changes
+        .iter()
+        .map(|change| change.texts[0].after.clone());
+    assert_eq!(
+        texts.collect::<Vec<_>>(),
+        ["true true true true", "false false false false"]
+    );
+}
+
+#[test]
 fn a_box_as_high_as_the_window_has_the_height_of_the_look() {
     let told = Trial::of_bodies(
         "<p>-</p>",
