@@ -4,9 +4,10 @@ use std::env;
 use std::fs::File;
 use std::os::unix::fs::symlink;
 use std::path::Path;
-use std::process::{self, Command};
+use std::process::Command;
 
-use crate::support::{Ended, FolderOfATest, ROOT, SCRIPTS, ended, text_of};
+use crate::folder_of_a_test::{FolderOfATest, folder_of};
+use crate::support::{Ended, ROOT, SCRIPTS, ended, text_of};
 
 const LINT: [&str; 2] = ["oxlint", "--deny-warnings"];
 
@@ -143,12 +144,10 @@ fn a_schema_of_a_number_of_a_new_file_is_reported() {
 #[test]
 fn a_schema_of_a_number_and_no_declared_number_is_reported_in_the_three_scripts() {
     let _alone = alone();
-    let folder = FolderOfATest::at(
-        env::temp_dir().join(format!("screen-renderer-three-scripts-{}", process::id())),
-    );
+    let folder = folder_of("three-scripts");
     symlink(
         Path::new(ROOT).join("code-checks"),
-        folder.0.join("code-checks"),
+        folder.join("code-checks"),
     )
     .unwrap();
     for settings in [".oxlintrc.json", "tsconfig.json"] {
@@ -157,7 +156,7 @@ fn a_schema_of_a_number_and_no_declared_number_is_reported_in_the_three_scripts(
     for script in SCRIPTS {
         folder.write(script, &[SCHEMA_OF_A_NUMBER, DECLARED_NUMBER].concat());
     }
-    let ended = checked_in(&folder.0, &LINT_IN_LINES);
+    let ended = checked_in(&folder, &LINT_IN_LINES);
     let reported = lines_reported_under("no-schema-of-a-bare-number", &ended.said);
     assert_eq!(reported.len(), SCRIPTS.len(), "{}", ended.said);
     for script in SCRIPTS {

@@ -319,11 +319,11 @@ mod tests {
     use std::fs;
     use std::num::NonZeroUsize;
     use std::path::{Path, PathBuf};
-    use std::process;
 
     use png::{BitDepth, ColorType, Encoder};
 
     use super::{Failure, Folder, PICTURES};
+    use crate::folder_of_a_test::folder_of;
     use crate::hover::{self, Kept, Pressable};
     use crate::materials::facts::{Files, Hover, MaterialsOfOneBuild, Shown};
     use crate::materials::hovers::{cuts_of, drawn_of, pictures_of};
@@ -332,15 +332,6 @@ mod tests {
     const WIDTH: u32 = 120;
 
     const HEIGHT: u32 = 900;
-
-    fn folder_of_the_test(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("{name}-{}", process::id()));
-        if folder.exists() {
-            fs::remove_dir_all(&folder).unwrap();
-        }
-        fs::create_dir(&folder).unwrap();
-        folder
-    }
 
     fn picture_with(boxes: &[(u32, u8)]) -> Vec<u8> {
         let mut points = vec![255; usize::try_from(WIDTH * HEIGHT * 3).unwrap()];
@@ -441,8 +432,9 @@ mod tests {
     }
 
     fn written_on(threads: usize) -> BTreeMap<PathBuf, Vec<u8>> {
-        let root = folder_of_the_test(&format!("written-on-{threads}-threads"));
-        let folder = Folder::made_at(root.clone(), NonZeroUsize::new(threads).unwrap()).unwrap();
+        let root = folder_of(&format!("written-on-{threads}-threads"));
+        let folder =
+            Folder::made_at(root.to_path_buf(), NonZeroUsize::new(threads).unwrap()).unwrap();
         let materials = materials_with_forty_hovers_on_twelve_screens(&root);
         assert_eq!(materials.hovers.len(), 40);
         folder.filled_with_the_hovers(materials).unwrap();
@@ -451,7 +443,7 @@ mod tests {
             for entry in fs::read_dir(root.join(part)).unwrap() {
                 let path = entry.unwrap().path();
                 if path.is_file() {
-                    let name = path.strip_prefix(&root).unwrap().to_path_buf();
+                    let name = path.strip_prefix(&*root).unwrap().to_path_buf();
                     written.insert(name, fs::read(&path).unwrap());
                 }
             }

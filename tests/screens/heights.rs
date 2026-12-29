@@ -1,10 +1,8 @@
 #![cfg(test)]
 
-use std::fs::OpenOptions;
-
 use crate::support::app::{Answer, App};
 use crate::support::told::{Picture, Told};
-use crate::support::{Drawing, Trial, folder_of, screen};
+use crate::support::{Drawing, Trial, screen};
 
 const BLUE: [u8; 3] = [0, 0, 255];
 
@@ -257,17 +255,11 @@ fn a_screen_in_one_build_alone_is_drawn_as_high_as_its_content() {
 
 #[test]
 fn a_list_that_is_longer_at_the_second_load_is_drawn_at_one_height_in_both() {
-    let marks = folder_of("grows-second-longer-marks");
-    let after = App::that_answers(move |asked| {
+    let after = App::that_answers(|asked| {
         if asked.path() != "/" {
             return Answer::text("");
         }
-        let first = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(marks.join("first"))
-            .is_ok();
-        Answer::page(&lines(if first { 55 } else { 85 }))
+        Answer::page(&lines(if asked.times_before == 0 { 55 } else { 85 }))
     });
     let told = Trial::of(App::of_pages(&[("/", &lines(35))]), after)
         .in_looks(&[GROWING])

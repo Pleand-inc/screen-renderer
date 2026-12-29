@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ use crate::engine::traffic::{Event, Traffic};
 const GIVE_THE_ENGINE_ITS_PIPE_ITS_HOLD_AND_THE_FILE_OF_WHAT_IT_SAYS: &str =
     r#"said="$1"; shift; exec "$0" "$@" 3<&0 4>&1 </dev/null >&2 2>"$said""#;
 
-const FLAGS: [&str; 15] = [
+const FLAGS: [&str; 16] = [
     "--remote-debugging-pipe",
     "--no-first-run",
     "--hide-scrollbars",
@@ -25,6 +25,7 @@ const FLAGS: [&str; 15] = [
     "--disable-lcd-text",
     "--font-render-hinting=none",
     "--disable-partial-raster",
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
     "--disable-background-networking",
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
@@ -35,10 +36,6 @@ const FLAGS: [&str; 15] = [
 ];
 
 const SCALES: [&str; 3] = ["1", "2", "3"];
-
-const LONGEST_END: Duration = Duration::from_secs(2);
-
-const BETWEEN_LOOKS_AT_THE_END: Duration = Duration::from_millis(5);
 
 #[derive(Debug)]
 pub enum Failure {
@@ -250,23 +247,6 @@ impl Engine {
     }
 
     pub fn end(&mut self) -> Result<(), Failure> {
-        drop(self.child.stdin.take());
-        let limit = Instant::now() + LONGEST_END;
-        while Instant::now() < limit {
-            if self
-                .child
-                .try_wait()
-                .map_err(Failure::NotStarted)?
-                .is_some()
-            {
-                return Ok(());
-            }
-            thread::sleep(BETWEEN_LOOKS_AT_THE_END);
-        }
-        self.end_at_once()
-    }
-
-    pub fn end_at_once(&mut self) -> Result<(), Failure> {
         self.child.kill().map_err(Failure::NotStarted)?;
         self.child.wait().map_err(Failure::NotStarted)?;
         Ok(())
@@ -386,7 +366,37 @@ impl Line {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, PathBuf, Purpose, Scale, Start};
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use super::{Engine, File, Inbox, Instant, Path, PathBuf, Purpose, Scale, Start, fs};
+    use crate::folder_of_a_test::folder_of;
+
+    #[test]
+    fn an_engine_that_goes_on_when_its_pipe_is_closed_is_ended_at_once() {
+        let folder = folder_of("goes-on");
+        let program = folder.join("engine");
+        fs::write(&program, "#!/bin/sh\nexec sleep 60\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let lock = folder.join("lock");
+        File::create(&lock).unwrap();
+        let engines = folder.join("engines");
+        fs::create_dir(&engines).unwrap();
+        let start = Start {
+            purpose: Purpose::HoldingTheTime,
+            program,
+            hosts: Vec::new(),
+            without_a_sandbox: false,
+            lock,
+        };
+        let (sender, receiver) = channel();
+        let mut engine = Engine::started(&start, &engines, &Inbox { sender, receiver }).unwrap();
+        let begun = Instant::now();
+        engine.end().unwrap();
+        assert!(begun.elapsed() < Duration::from_secs(2));
+        assert!(engine.child.try_wait().unwrap().is_some());
+    }
 
     fn flags_for(purpose: Purpose) -> Vec<String> {
         let start = Start {
@@ -432,6 +442,7 @@ mod tests {
         for flag in [
             "--disable-partial-raster",
             "--mute-audio",
+            "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
             "--run-all-compositor-stages-before-draw",
             "--user-data-dir=/profile",
             "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",

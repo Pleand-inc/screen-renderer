@@ -103,8 +103,9 @@ fn each_path_leads_to_its_file_after_the_folder_moved_and_each_file_is_named() {
     let mut trial = Trial::of_bodies("<p>one</p>", "<p>two</p>");
     trial.screens.push(screen("/new", ("plain", false, true)));
     let told = trial.told("moved");
-    let moved = folder_of("moved-to").join("out");
-    fs::rename(&told.folder, &moved).unwrap();
+    let moved_to = folder_of("moved-to");
+    let moved = moved_to.join("out");
+    fs::rename(told.folder(), &moved).unwrap();
     let change = only_change(&told);
     let mut names = vec![
         change.cuts.before.clone(),
@@ -981,7 +982,7 @@ fn the_materials_say_what_was_compared_with_what_and_when() {
         ("cuts", &materials.files.cuts),
         ("pictures", &materials.files.pictures),
     ] {
-        let files = fs::read_dir(told.folder.join(folder))
+        let files = fs::read_dir(told.folder().join(folder))
             .unwrap()
             .map(|entry| entry.unwrap().metadata().unwrap().len())
             .collect::<Vec<_>>();

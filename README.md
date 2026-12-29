@@ -6,10 +6,30 @@ It is made for agents. It draws with the engine of Chrome and opens no window. I
 
 ## Use
 
-It runs on macOS, and on Linux with the [packages that the engine needs](https://github.com/GoogleChromeLabs/chrome-for-testing#how-to-install-the-system-level-dependencies-required-for-archived-linux64-binaries). A language needs a font of the system: where there is none, its letters are drawn as boxes that look alike, and a changed word looks unchanged. The tool needs `curl`, and Rust 1.100.1 to build.
+It runs on macOS, and on Linux with the [packages that the engine needs](https://github.com/GoogleChromeLabs/chrome-for-testing#how-to-install-the-system-level-dependencies-required-for-archived-linux64-binaries). A language needs a font of the system: where there is none, its letters are drawn as boxes that look alike, and a changed word looks unchanged. The tool needs `curl`.
+
+A release holds the built program and needs no Rust. These commands put the program of the latest one into the current folder, and stop when the archive differs from its checksum. `system` is `darwin-arm64`, `darwin-amd64`, `linux-arm64` or `linux-amd64`. The programs for Linux need the C library of Ubuntu 24.04 or a newer one.
+
+```sh
+system=darwin-arm64
+from=https://github.com/Pleand-inc/screen-renderer/releases/latest/download
+curl -fLO "$from/screen-renderer-$system.tar.gz" &&
+  curl -fLO "$from/SHA256SUMS" &&
+  shasum --algorithm 256 --ignore-missing --check SHA256SUMS &&
+  tar -xzf "screen-renderer-$system.tar.gz"
+```
+
+For one version, write `releases/download/v0.1.0` with its number in place of `releases/latest/download`.
+
+With Rust 1.100.1 the program is built from the source:
 
 ```sh
 cargo install --locked --git https://github.com/Pleand-inc/screen-renderer
+```
+
+With the program in a folder of the `PATH`, a comparison is one call:
+
+```sh
 screen-renderer compare request.json --out changes
 ```
 
@@ -58,6 +78,8 @@ An element can be pressed when it is a link, a button, a control of a form, a `s
 
 An element is hovered without the pointer of the engine. The element that the middle of its box shows and each of its ancestors are put into the state `:hover`, and that element gets the events of a mouse that comes, each ancestor too for `pointerenter` and `mouseenter`. A hover ends when the state is taken away and the events of a mouse that leaves are given. After each, the animations are put at their end, the page is granted 1,000 ms of its time, which a request that is open does not hold, and rounds are made; the tool waits for the requests that the page began since the hover, 5 seconds at most.
 
+A page is told that the computer has a mouse, on each system and for each call, so that a style inside `@media (hover: hover)` is drawn on a server too. In a look with a touch screen it is told of the touch screen instead.
+
 A screen with `"hover": true` that stands in both builds is hovered in each look without a touch screen: on the pages of the second load of that look, where its pictures differed at the first load, and on a load once more in each build where they did not. The elements of the two builds are paired as for the differences, and the first pair of each pair of kinds is hovered. Under each hover the tool reads the boxes, counted from the corner of the hovered element, the texts, the styles of the elements and of their `::before` and `::after`, and what a `canvas` shows, and holds that against the same reading at rest. A pair whose readings change the same in both builds is done without a picture. For a pair that changes otherwise, both builds are pictured while it is hovered; what the pointer changes is then the points that differ from the picture at rest, counted from the corner of the element, and a hover differs when that differs between the builds. Where one differs, both builds are loaded a third time, those pairs alone are hovered, and a difference that this load shows too is told as a change with the state `hover`. Of the elements of the build after without a pair, the first of each kind is drawn and held under `hovers`. A screen with `"hover": true` in the build after alone has its hovers drawn and held the same way.
 
 The caller of `engine` runs it as a process and speaks the [DevTools protocol](https://chromedevtools.github.io/devtools-protocol/) over its pipes. Each line of the standard input goes to the engine as one message, and each message of the engine comes as one line of the standard output, which holds nothing else. What the tool itself says is on the standard error.
@@ -73,6 +95,8 @@ screen-renderer engine --reach 127.0.0.1 --reach my-app.localhost
 The caller gets an engine without a window, a sound or a port, with an empty profile of its own that is gone when the call ends by itself. A page is refused each permission that it asks for, and a file that it sends is not kept, until a message of the caller says otherwise. `--reach` is given once for each host, a name or an IP address of version 4 without a scheme or a port: the engine reaches every port of these hosts, and no other host. `*.` before a name, as in `--reach '*.localhost'`, stands for each name under that name and not for the name itself. A frame of another site and a frame that is sandboxed without its origin have a target of their own, of the type `iframe`; another port of a host is the same site. `--scale 2` gives each page two pixels for each CSS pixel, `--scale 3` three, and without it a page has one. The emoji of macOS follow that scale and not one that a message emulates. Several calls can run at once, each with an engine of its own.
 
 The call ends with 0 when its standard input ends, without waiting for an answer: read each answer that you need before you close the input. It ends with 1 when the engine ends before the input does, when a message cannot be written because the caller closed the standard output, and when the engine cannot be installed. What a call left that was stopped by a signal or killed is cleared by a later one that starts when the engine of that call runs no more.
+
+`compare` and `hovers` draw with several engines at once: one for each core that is idle when the run starts and for each GB of memory that is free then, whichever is less, and no more than the cores that the run may use. Two are started where the memory holds them, also when no core is idle. When there is room for fewer engines than cores, the run says so on the standard error.
 
 A run of `compare` or `hovers` ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and each call ends with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
 
@@ -144,7 +168,7 @@ The scripts that the engine runs, `src/page/*.ts`, are TypeScript. `build.rs` ta
 | Command | What it checks |
 | --- | --- |
 | `node code-checks/scripts/find-comments.ts` | no file holds a comment |
-| `node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04` | the workflows |
+| `node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04 --runner ubuntu-24.04-arm --runner macos-latest` | the workflows |
 | `node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml` | the lint of the code |
 | `cargo fmt --check` | the format of the code |
 | `oxlint --deny-warnings` | the lint of the scripts |
@@ -153,7 +177,7 @@ The scripts that the engine runs, `src/page/*.ts`, are TypeScript. `build.rs` ta
 | `cargo test` | the code, with the engine and small pages of the tests |
 | `spec-units/target/release/spec-units check` | the specs and the open units |
 
-A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `spec-units start <name>` on the branch of the work. A pull request goes into `develop`.
+A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `spec-units start <name>` on the branch of the work. A pull request goes into `develop`. The merge of `develop` into `main` is a release: raise `version` in `Cargo.toml`, and in `Cargo.lock` with it, before it.
 
 `SCREEN_RENDERER_WITHOUT_A_SANDBOX=1 cargo test` runs the tests on a system that gives the engine no sandbox. The tests need a font with Korean, such as `fonts-noto-cjk`.
 

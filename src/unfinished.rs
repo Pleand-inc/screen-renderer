@@ -195,21 +195,11 @@ impl Unfinished {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
 
     use super::{
-        Duration, Failure, File, Instant, Path, Unfinished, clear_once_nothing_holds_it, process,
-        thread,
+        Duration, Failure, File, Instant, Path, Unfinished, clear_once_nothing_holds_it, thread,
     };
-
-    fn folder_of_the_test(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("{name}-{}", process::id()));
-        if folder.exists() {
-            fs::remove_dir_all(&folder).unwrap();
-        }
-        fs::create_dir(&folder).unwrap();
-        folder
-    }
+    use crate::folder_of_a_test::folder_of;
 
     fn names_in(folder: &Path) -> Vec<String> {
         let entries = fs::read_dir(folder).unwrap();
@@ -222,7 +212,7 @@ mod tests {
 
     #[test]
     fn a_result_gets_the_name_of_the_target_at_its_end() {
-        let folder = folder_of_the_test("unfinished-result");
+        let folder = folder_of("unfinished-result");
         let unfinished = Unfinished::beside(&folder.join("a/changes")).unwrap();
         fs::write(unfinished.result().join("one"), "1").unwrap();
         assert!(!folder.join("a/changes").exists());
@@ -231,12 +221,11 @@ mod tests {
         unfinished.finish().unwrap();
         assert_eq!(names_in(&folder.join("a")), ["changes"]);
         assert_eq!(names_in(&folder.join("a/changes")), ["one"]);
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn a_target_that_got_a_result_meanwhile_keeps_it() {
-        let folder = folder_of_the_test("unfinished-taken");
+        let folder = folder_of("unfinished-taken");
         let unfinished = Unfinished::beside(&folder.join("changes")).unwrap();
         fs::write(unfinished.result().join("one"), "1").unwrap();
         fs::create_dir(folder.join("changes")).unwrap();
@@ -244,12 +233,11 @@ mod tests {
         assert!(unfinished.finish().is_err());
         assert_eq!(names_in(&folder), ["changes"]);
         assert_eq!(names_in(&folder.join("changes")), ["other"]);
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn what_an_ended_run_left_is_cleared_and_what_a_run_still_writes_is_not() {
-        let folder = folder_of_the_test("unfinished-left");
+        let folder = folder_of("unfinished-left");
         for name in [
             "changes.1.unfinished",
             "changes.2.unfinished",
@@ -270,12 +258,11 @@ mod tests {
             names_in(&folder),
             ["changes.2.unfinished", "changes.3", "other.1.unfinished"]
         );
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn a_run_clears_its_folder_only_after_the_engine_that_holds_it_ended() {
-        let folder = folder_of_the_test("unfinished-held-by-an-engine");
+        let folder = folder_of("unfinished-held-by-an-engine");
         let unfinished = Unfinished::beside(&folder.join("changes")).unwrap();
         let hold = File::open(unfinished.lock()).unwrap();
         hold.lock_shared().unwrap();
@@ -288,12 +275,11 @@ mod tests {
         unfinished.discard().unwrap();
         engine.join().unwrap();
         assert_eq!(names_in(&folder), Vec::<String>::new());
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn a_folder_that_an_engine_holds_past_the_limit_is_left_and_named() {
-        let folder = folder_of_the_test("unfinished-held-too-long");
+        let folder = folder_of("unfinished-held-too-long");
         let unfinished = Unfinished::beside(&folder.join("changes")).unwrap();
         let hold = File::open(unfinished.lock()).unwrap();
         hold.lock_shared().unwrap();
@@ -306,12 +292,11 @@ mod tests {
         assert_eq!(named, left);
         assert!(left.join("result").exists());
         drop(hold);
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn many_runs_of_one_process_at_once_each_keep_a_folder_of_their_own() {
-        let folder = folder_of_the_test("unfinished-at-once");
+        let folder = folder_of("unfinished-at-once");
         let runs = (0..16).map(|_| {
             let target = folder.join("changes");
             thread::spawn(move || {
@@ -326,15 +311,13 @@ mod tests {
             run.join().unwrap();
         }
         assert_eq!(names_in(&folder), Vec::<String>::new());
-        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn a_target_that_names_no_folder_or_stands_under_a_file_is_refused() {
-        let folder = folder_of_the_test("unfinished-refused");
+        let folder = folder_of("unfinished-refused");
         fs::write(folder.join("file"), "").unwrap();
         assert!(Unfinished::beside(Path::new("/")).is_err());
         assert!(Unfinished::beside(&folder.join("file/changes")).is_err());
-        fs::remove_dir_all(folder).unwrap();
     }
 }

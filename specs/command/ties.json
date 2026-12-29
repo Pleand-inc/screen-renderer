@@ -161,6 +161,111 @@
     "name": "no_engine_runs_on_after_any_end_of_the_command"
   },
   {
+    "requirement": "A run that ends leaves no process",
+    "scenario": "An engine that does not end by itself",
+    "kind": "test",
+    "path": "src/engine/pipe.rs",
+    "name": "an_engine_that_goes_on_when_its_pipe_is_closed_is_ended_at_once"
+  },
+  {
+    "requirement": "A run that ends leaves no process",
+    "scenario": "An engine that a run gave up",
+    "kind": "test",
+    "path": "tests/screens/command.rs",
+    "name": "nothing_of_an_engine_that_was_given_up_runs_beside_the_next"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "An idle computer",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "an_idle_computer_has_room_for_an_engine_for_each_core"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A computer with a few idle cores",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "a_part_of_an_idle_core_counts_as_one"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A computer without an idle core",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "a_computer_without_an_idle_core_has_room_for_two_engines"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A run that may use fewer cores than are idle",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "there_is_room_for_no_more_engines_than_the_cores_that_the_run_may_use"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A computer with one core",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "a_computer_with_one_core_has_room_for_one_engine"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A computer with little memory",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "little_memory_has_room_for_an_engine_for_each_whole_gb"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A computer without the memory for one engine",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "a_computer_without_the_memory_for_an_engine_has_room_for_one"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "A computer that cannot be read",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "a_computer_that_cannot_be_read_has_room_for_one_engine"
+  },
+  {
+    "requirement": "A run starts as many engines as the computer has room for",
+    "scenario": "The engines of a run",
+    "kind": "test",
+    "path": "tests/screens/room.rs",
+    "name": "a_run_starts_the_engines_that_there_is_room_for_and_none_without_a_screen"
+  },
+  {
+    "requirement": "A run with room for fewer engines than cores says so",
+    "scenario": "Room that the cores limit",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "room_that_the_cores_limit_is_told"
+  },
+  {
+    "requirement": "A run with room for fewer engines than cores says so",
+    "scenario": "Room that the memory limits",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "room_that_the_memory_limits_is_told"
+  },
+  {
+    "requirement": "A run with room for fewer engines than cores says so",
+    "scenario": "Room for as many as the cores",
+    "kind": "test",
+    "path": "src/room.rs",
+    "name": "room_for_as_many_engines_as_cores_is_not_told"
+  },
+  {
+    "requirement": "A run with room for fewer engines than cores says so",
+    "scenario": "The line of a run",
+    "kind": "test",
+    "path": "tests/screens/room.rs",
+    "name": "each_command_tells_the_engines_that_it_started_when_they_are_fewer_than_the_cores"
+  },
+  {
     "requirement": "What a killed run was writing is cleared by the next",
     "scenario": "A run after one that was killed",
     "kind": "test",

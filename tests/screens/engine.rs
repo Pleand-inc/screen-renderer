@@ -31,7 +31,8 @@ fn engine_said_in(said: &str) -> PathBuf {
 
 #[test]
 fn an_engine_is_installed_whole_after_two_that_were_cut_off_and_by_two_runs_at_once() {
-    let cache = folder_of("install").join("cache");
+    let folder = folder_of("install");
+    let cache = folder.join("cache");
     let has_unpacked = || {
         let unfinished = if cache.exists() {
             unfinished_in(&cache)
@@ -73,7 +74,6 @@ fn an_engine_is_installed_whole_after_two_that_were_cut_off_and_by_two_runs_at_o
     assert_eq!((again.status, again.complained.as_str()), (Some(0), ""));
     engine_said_in(&again.said);
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 1);
-    fs::remove_dir_all(cache).unwrap();
 }
 
 #[test]
@@ -98,7 +98,6 @@ fn a_comparison_downloads_the_engine_that_its_cache_does_not_hold() {
             .contains(&format!("{VERSION}\""))
     );
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 2);
-    fs::remove_dir_all(cache).unwrap();
 }
 
 #[test]
@@ -160,7 +159,7 @@ fn the_profile_of_the_engine_is_in_a_folder_of_the_run_that_is_gone_at_its_end()
     );
     let run = Ended::of(run.wait_with_output().unwrap());
     assert_eq!(run.status, Some(0), "{}", run.complained);
-    let mut left = fs::read_dir(&folder)
+    let mut left = fs::read_dir(&*folder)
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
         .collect::<Vec<_>>();
@@ -347,7 +346,7 @@ fn an_engine_that_is_killed_is_started_anew_and_its_screen_compared() {
 #[test]
 fn a_screen_that_ends_each_engine_is_named_and_the_others_are_compared() {
     let folder = folder_of("ends-each");
-    let of_the_run = folder.clone();
+    let of_the_run = folder.to_path_buf();
     let app = move |word: &'static str| {
         let of_the_run = of_the_run.clone();
         App::that_answers(move |asked| {

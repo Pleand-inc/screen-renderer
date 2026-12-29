@@ -1,11 +1,11 @@
 #![cfg(test)]
 
-use std::env;
 use std::fs;
 use std::path::Path;
-use std::process::{self, Command};
+use std::process::Command;
 
-use crate::support::{Ended, FolderOfATest, ROOT, SCRIPTS, ended, text_of};
+use crate::folder_of_a_test::{FolderOfATest, folder_of};
+use crate::support::{Ended, ROOT, SCRIPTS, ended, text_of};
 
 struct Built {
     ended: Ended,
@@ -14,24 +14,22 @@ struct Built {
 
 impl Built {
     fn script(&self, name: &str) -> String {
-        fs::read_to_string(self.folder.0.join("out").join(name)).unwrap()
+        fs::read_to_string(self.folder.join("out").join(name)).unwrap()
     }
 }
 
 fn built_with(name: &str, reader: &str) -> Built {
-    let folder = FolderOfATest::at(
-        env::temp_dir().join(format!("screen-renderer-build-{name}-{}", process::id())),
-    );
+    let folder = folder_of(&format!("build-{name}"));
     for script in SCRIPTS {
         folder.write(script, "run();\n");
     }
     folder.write("src/page/reader.ts", reader);
-    let out = folder.0.join("out");
+    let out = folder.join("out");
     fs::create_dir(&out).unwrap();
     let ended = ended(
         Command::new(env!("BUILD_SCRIPT"))
-            .current_dir(&folder.0)
-            .env("CARGO_MANIFEST_DIR", &folder.0)
+            .current_dir(&*folder)
+            .env("CARGO_MANIFEST_DIR", &*folder)
             .env("OUT_DIR", &out),
     );
     Built { ended, folder }
@@ -85,7 +83,7 @@ fn a_text_that_is_no_typescript_ends_the_build_with_the_name_of_its_file() {
             .said
             .contains("src/page/reader.ts is no TypeScript")
     );
-    assert!(!built.folder.0.join("out/reader.js").exists());
+    assert!(!built.folder.join("out/reader.js").exists());
 }
 
 #[test]
@@ -98,7 +96,7 @@ fn a_name_that_is_declared_twice_ends_the_build_with_the_name_of_its_file() {
             .said
             .contains("src/page/reader.ts would be refused by an engine")
     );
-    assert!(!built.folder.0.join("out/reader.js").exists());
+    assert!(!built.folder.join("out/reader.js").exists());
 }
 
 #[test]
@@ -111,7 +109,7 @@ fn a_type_that_cannot_be_taken_out_ends_the_build_with_the_name_of_its_file() {
             .said
             .contains("src/page/reader.ts keeps types that cannot be taken out")
     );
-    assert!(!built.folder.0.join("out/reader.js").exists());
+    assert!(!built.folder.join("out/reader.js").exists());
 }
 
 #[test]

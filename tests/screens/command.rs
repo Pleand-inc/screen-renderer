@@ -1,13 +1,21 @@
+use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::thread;
+use std::time::Duration;
+
+use screen_renderer::{Comparison, compare};
 
 use crate::support::app::{Answer, App};
 use crate::support::command::{
     command, comparing, ended, nothing_holds_what_is_left_in, pids_of_the_engines_of, send,
     started, unfinished_in, wait_until,
 };
-use crate::support::{NARROW, Trial, WIDE, folder_of, screen, that_writes};
+use crate::support::engines::{children_of, those_that_run_of};
+use crate::support::{
+    A_MOUSE_ALONE, A_TOUCH_SCREEN_ALONE, NARROW, Trial, WHAT_POINTS, WIDE, folder_of, screen,
+    that_writes,
+};
 
 fn looks_of(told: &crate::support::told::Told) -> Vec<(String, String)> {
     let changes = told.materials.changes.iter();
@@ -75,6 +83,23 @@ fn a_look_has_its_pointer_and_its_scheme_and_nothing_of_the_other() {
 }
 
 #[test]
+fn a_look_without_a_touch_screen_has_a_mouse_and_one_with_it_has_none() {
+    let touch = WIDE.replace("wide", "touch").replace("false", "true");
+    let told = Trial::of_bodies("<p>-</p>", &that_writes(WHAT_POINTS))
+        .in_looks(&[WIDE, &touch])
+        .told("mouse");
+    let texts = told
+        .materials
+        .changes
+        .iter()
+        .map(|change| change.texts[0].after.clone());
+    assert_eq!(
+        texts.collect::<Vec<_>>(),
+        [A_MOUSE_ALONE, A_TOUCH_SCREEN_ALONE]
+    );
+}
+
+#[test]
 fn a_box_as_high_as_the_window_has_the_height_of_the_look() {
     let told = Trial::of_bodies(
         "<p>-</p>",
@@ -92,7 +117,7 @@ fn a_box_as_wide_as_the_window_has_the_width_of_the_look() {
         "<style>body { margin: 0 }</style><div style='width: 100vw; height: 50px; background: #abc'></div>",
     )
     .in_looks(&[NARROW])
-    .told("width");
+    .told("width-of-the-look");
     let picture = told.picture(&told.materials.changes[0].pictures.after);
     assert_eq!(picture.width, 360);
     assert_eq!(picture.at(359, 10), [0xaa, 0xbb, 0xcc, 255]);
@@ -217,7 +242,7 @@ fn a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_starte
             "{named}: {}",
             ended.complained
         );
-        let names = fs::read_dir(&folder).unwrap().count();
+        let names = fs::read_dir(&*folder).unwrap().count();
         assert_eq!(names, 1, "{named}");
     }
 }
@@ -226,7 +251,7 @@ fn a_request_that_cannot_be_used_is_refused_before_anything_is_written_or_starte
 fn a_run_with_a_change_fills_the_folder() {
     let told = Trial::of_bodies("<p>one</p>", "<p>two</p>").told("filled");
     let names = |folder: &str| {
-        let entries = fs::read_dir(told.folder.join(folder)).unwrap();
+        let entries = fs::read_dir(told.folder().join(folder)).unwrap();
         let mut names = entries
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect::<Vec<_>>();
@@ -236,8 +261,8 @@ fn a_run_with_a_change_fills_the_folder() {
     assert_eq!(names(""), ["cuts", "materials.json", "pictures"]);
     assert_eq!(names("cuts"), ["1-after.png", "1-before.png"]);
     assert_eq!(names("pictures"), ["1-1-after.png", "1-1-before.png"]);
-    let parent = told.folder.parent().unwrap();
-    assert_eq!(unfinished_in(parent), Vec::<std::path::PathBuf>::new());
+    let out = told.folder();
+    assert_eq!(unfinished_in(out.parent().unwrap()).len(), 0);
 }
 
 #[test]
@@ -269,7 +294,7 @@ fn a_place_that_cannot_be_used_is_refused_and_left_as_it_is() {
     assert_eq!(fs::read_to_string(&out).unwrap(), "kept");
     fs::remove_file(&out).unwrap();
     fs::write(folder.join("request.json"), &request).unwrap();
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+    fs::set_permissions(&*folder, fs::Permissions::from_mode(0o555)).unwrap();
     let path = folder.join("request.json");
     let ended = ended(
         command(&[
@@ -280,7 +305,7 @@ fn a_place_that_cannot_be_used_is_refused_and_left_as_it_is() {
         ])
         .env("SCREEN_RENDERER_CACHE", &cache),
     );
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&*folder, fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(ended.status, Some(1));
     assert!(
         ended.complained.contains(out.to_str().unwrap()),
@@ -333,7 +358,9 @@ fn a_run_without_a_change_tells_none_and_holds_no_picture() {
         (0, 0)
     );
     assert_eq!(
-        fs::read_dir(told.folder.join("pictures")).unwrap().count(),
+        fs::read_dir(told.folder().join("pictures"))
+            .unwrap()
+            .count(),
         0
     );
 }
@@ -429,43 +456,88 @@ fn the_version_names_the_commit_and_the_engine() {
     );
 }
 
-fn slow_trial() -> Trial {
-    let app = || App::that_answers(|_| Answer::page("<p>slow</p>").after(3000));
+fn slow_trial_with_status(status: u32) -> Trial {
+    let answer = Answer::page("<p>slow</p>").with_status(status).after(3000);
+    let app = || {
+        let answer = answer.clone();
+        App::that_answers(move |_| answer.clone())
+    };
     Trial::of(app(), app())
+}
+
+fn slow_trial() -> Trial {
+    slow_trial_with_status(200)
 }
 
 #[test]
 fn no_engine_runs_on_after_any_end_of_the_command() {
     let ends = [
-        ("-INT", "int"),
-        ("-TERM", "term"),
-        ("-KILL", "kill"),
-        ("", "by-itself"),
+        ("-INT", "int", 200),
+        ("-TERM", "term", 200),
+        ("-HUP", "hup", 200),
+        ("-KILL", "kill", 200),
+        ("", "after-a-failure", 500),
+        ("", "after-a-comparison", 200),
     ];
-    let runs = ends.map(|(signal, name)| {
+    let runs = ends.map(|(signal, name, status)| {
         thread::spawn(move || {
             let folder = folder_of(&format!("ends-{name}"));
-            let trial = slow_trial();
+            let trial = slow_trial_with_status(status);
             let mut run = started(&mut comparing(&folder, &trial.request()));
             assert!(
                 wait_until(|| !trial.before.asked_for().is_empty()),
                 "{name}"
             );
-            assert!(!pids_of_the_engines_of(&folder).is_empty(), "{name}");
+            let engines = pids_of_the_engines_of(&folder);
+            let started_by_them = children_of(&engines);
+            assert!(!started_by_them.is_empty(), "{name}");
             if !signal.is_empty() {
                 send(signal, &run.id().to_string());
             }
-            let status = run.wait().unwrap();
-            assert_eq!(status.success(), signal.is_empty(), "{name}");
-            assert!(
-                wait_until(|| pids_of_the_engines_of(&folder).is_empty()),
-                "{name}"
-            );
+            let has_compared = run.wait().unwrap().success();
+            let pids = [engines, started_by_them].concat();
+            assert!(wait_until(|| those_that_run_of(&pids).is_empty()), "{name}");
+            assert_eq!(has_compared, name == "after-a-comparison", "{name}");
         })
     });
     for run in runs {
         run.join().unwrap();
     }
+}
+
+#[test]
+fn nothing_of_an_engine_that_was_given_up_runs_beside_the_next() {
+    let folder = folder_of("given-up");
+    let before = App::that_answers(|asked| {
+        if asked.times_before == 0 {
+            Answer::page("<p>hangs</p><script>for (;;);</script>")
+        } else {
+            Answer::page("<p>one</p>").after(3000)
+        }
+    });
+    let trial = Trial::of(before, App::of_pages(&[("/", "<p>one</p>")]));
+    let request = folder.join("request.json");
+    fs::write(&request, trial.request()).unwrap();
+    let comparison = Comparison {
+        without_a_sandbox: env::var_os("SCREEN_RENDERER_WITHOUT_A_SANDBOX").is_some(),
+        longest_wait: Duration::from_secs(6),
+        ..Comparison::of(request, folder.join("out"))
+    };
+    let run = thread::spawn(move || compare(&comparison).unwrap());
+    assert!(wait_until(|| !trial.before.asked_for().is_empty()));
+    let [unfinished] = &unfinished_in(&folder)[..] else {
+        panic!("not one folder of a run")
+    };
+    let engines = pids_of_the_engines_of(&unfinished.join("engines/0/0"));
+    let given_up = [children_of(&engines), engines].concat();
+    assert!(given_up.len() > 1);
+    assert!(wait_until(|| !trial.before.asked_for().is_empty()));
+    assert!(wait_until(|| those_that_run_of(&given_up).is_empty()));
+    assert_ne!(
+        pids_of_the_engines_of(&unfinished.join("engines/0/1")),
+        Vec::<String>::new()
+    );
+    assert_eq!(run.join().unwrap().compared, 1);
 }
 
 #[test]
@@ -506,6 +578,7 @@ fn what_a_killed_run_left_stays_while_its_engines_run() {
     for engine in &engines {
         send("-KILL", engine);
     }
+    assert!(wait_until(|| pids_of_the_engines_of(&folder).is_empty()));
     assert_eq!((next.status, left), (Some(0), 1), "{}", next.complained);
 }
 
