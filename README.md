@@ -6,10 +6,30 @@ It is made for agents. It draws with the engine of Chrome and opens no window. I
 
 ## Use
 
-It runs on macOS, and on Linux with the [packages that the engine needs](https://github.com/GoogleChromeLabs/chrome-for-testing#how-to-install-the-system-level-dependencies-required-for-archived-linux64-binaries). A language needs a font of the system: where there is none, its letters are drawn as boxes that look alike, and a changed word looks unchanged. The tool needs `curl`, and Rust 1.100.1 to build.
+It runs on macOS, and on Linux with the [packages that the engine needs](https://github.com/GoogleChromeLabs/chrome-for-testing#how-to-install-the-system-level-dependencies-required-for-archived-linux64-binaries). A language needs a font of the system: where there is none, its letters are drawn as boxes that look alike, and a changed word looks unchanged. The tool needs `curl`.
+
+A release holds the built program and needs no Rust. These commands put the program of the latest one into the current folder, and stop when the archive differs from its checksum. `system` is `darwin-arm64`, `darwin-amd64`, `linux-arm64` or `linux-amd64`. The programs for Linux need the C library of Ubuntu 24.04 or a newer one.
+
+```sh
+system=darwin-arm64
+from=https://github.com/Pleand-inc/screen-renderer/releases/latest/download
+curl -fLO "$from/screen-renderer-$system.tar.gz" &&
+  curl -fLO "$from/SHA256SUMS" &&
+  shasum --algorithm 256 --ignore-missing --check SHA256SUMS &&
+  tar -xzf "screen-renderer-$system.tar.gz"
+```
+
+For one version, write `releases/download/v0.1.0` with its number in place of `releases/latest/download`.
+
+With Rust 1.100.1 the program is built from the source:
 
 ```sh
 cargo install --locked --git https://github.com/Pleand-inc/screen-renderer
+```
+
+With the program in a folder of the `PATH`, a comparison is one call:
+
+```sh
 screen-renderer compare request.json --out changes
 ```
 
@@ -148,7 +168,7 @@ The scripts that the engine runs, `src/page/*.ts`, are TypeScript. `build.rs` ta
 | Command | What it checks |
 | --- | --- |
 | `node code-checks/scripts/find-comments.ts` | no file holds a comment |
-| `node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04` | the workflows |
+| `node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04 --runner ubuntu-24.04-arm --runner macos-latest` | the workflows |
 | `node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml` | the lint of the code |
 | `cargo fmt --check` | the format of the code |
 | `oxlint --deny-warnings` | the lint of the scripts |
@@ -157,7 +177,7 @@ The scripts that the engine runs, `src/page/*.ts`, are TypeScript. `build.rs` ta
 | `cargo test` | the code, with the engine and small pages of the tests |
 | `spec-units/target/release/spec-units check` | the specs and the open units |
 
-A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `spec-units start <name>` on the branch of the work. A pull request goes into `develop`.
+A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `spec-units start <name>` on the branch of the work. A pull request goes into `develop`. The merge of `develop` into `main` is a release: raise `version` in `Cargo.toml`, and in `Cargo.lock` with it, before it.
 
 `SCREEN_RENDERER_WITHOUT_A_SANDBOX=1 cargo test` runs the tests on a system that gives the engine no sandbox. The tests need a font with Korean, such as `fonts-noto-cjk`.
 

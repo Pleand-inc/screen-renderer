@@ -19,6 +19,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           submodules: true
+      - name: Fail when the version is not new
+        if: github.base_ref == 'main'
+        shell: bash
+        run: |
+          tags=$(git ls-remote --tags --refs origin 'v*')
+          released=$(printf '%s\n' "$tags" | sed 's#.*refs/tags/v##')
+          written=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          highest=$(printf '%s\n' "$released" "$written" | sort -V | tail -n 1)
+          if ! [[ "$written" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            [ "$written" != "$highest" ] ||
+            [[ $'\n'"$released"$'\n' == *$'\n'"$written"$'\n'* ]]; then
+            echo "::error file=Cargo.toml::the version $written is not new: write one of three numbers that is higher than each released one"
+            exit 1
+          fi
       - name: Put Rust on the runner
         run: |
           rustup toolchain install "$RUST_RELEASE" --profile minimal --component rustfmt --component clippy
@@ -34,7 +48,7 @@ jobs:
       - name: Fail when a file holds a comment
         run: node code-checks/scripts/find-comments.ts
       - name: Fail when a workflow runs on another runner or saves a cache that no push starts
-        run: node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04
+        run: node code-checks/scripts/check-workflows.ts --runner ubuntu-24.04 --runner ubuntu-24.04-arm --runner macos-latest
       - name: Fail when the lint finds something in the scripts
         run: PATH="$PWD/code-checks/node_modules/.bin:$PATH" oxlint --deny-warnings
       - name: Fail when a script has another format

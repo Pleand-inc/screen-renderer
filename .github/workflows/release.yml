@@ -1,0 +1,172 @@
+name: release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RUST_RELEASE: 1.100.1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Fail when the version is not new
+        run: |
+          tags=$(git ls-remote --tags --refs origin 'v*')
+          released=$(printf '%s\n' "$tags" | sed 's#.*refs/tags/v##')
+          written=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          highest=$(printf '%s\n' "$released" "$written" | sort -V | tail -n 1)
+          if ! [[ "$written" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            [ "$written" != "$highest" ] ||
+            [[ $'\n'"$released"$'\n' == *$'\n'"$written"$'\n'* ]]; then
+            echo "::error file=Cargo.toml::the version $written is not new: write one of three numbers that is higher than each released one"
+            exit 1
+          fi
+      - id: version
+        run: sed -n 's/^version = "\(.*\)"$/version=\1/p' Cargo.toml >> "$GITHUB_OUTPUT"
+
+  darwin:
+    needs: look
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.look.outputs.version }}
+      COPYFILE_DISABLE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Put Rust on the runner
+        run: |
+          rustup toolchain install "$RUST_RELEASE" --profile minimal --target aarch64-apple-darwin --target x86_64-apple-darwin
+          rustup default "$RUST_RELEASE"
+      - name: Let the runner start a program for Intel
+        run: softwareupdate --install-rosetta --agree-to-license
+      - name: Build the programs
+        run: cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - name: Fail when a program does not name the version and the commit
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            said=$("target/$target/release/screen-renderer" --version)
+            grep -Fx "screen-renderer $VERSION ($GITHUB_SHA)" <<< "$said"
+          done
+      - name: Pack the programs
+        run: |
+          tar -czf screen-renderer-darwin-arm64.tar.gz -C target/aarch64-apple-darwin/release screen-renderer
+          tar -czf screen-renderer-darwin-amd64.tar.gz -C target/x86_64-apple-darwin/release screen-renderer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: darwin
+          path: screen-renderer-darwin-*.tar.gz
+          if-no-files-found: error
+
+  linux-arm64:
+    needs: look
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Put Rust on the runner
+        run: |
+          rustup toolchain install "$RUST_RELEASE" --profile minimal
+          rustup default "$RUST_RELEASE"
+      - name: Build the program
+        run: cargo build --release --locked
+      - name: Fail when the program does not name the version and the commit
+        run: |
+          said=$(target/release/screen-renderer --version)
+          grep -Fx "screen-renderer $VERSION ($GITHUB_SHA)" <<< "$said"
+      - name: Pack the program
+        run: tar -czf screen-renderer-linux-arm64.tar.gz -C target/release screen-renderer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-arm64
+          path: screen-renderer-linux-arm64.tar.gz
+          if-no-files-found: error
+
+  linux-amd64:
+    needs: look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Put Rust on the runner
+        run: |
+          rustup toolchain install "$RUST_RELEASE" --profile minimal
+          rustup default "$RUST_RELEASE"
+      - name: Build the program
+        run: cargo build --release --locked
+      - name: Fail when the program does not name the version and the commit
+        run: |
+          said=$(target/release/screen-renderer --version)
+          grep -Fx "screen-renderer $VERSION ($GITHUB_SHA)" <<< "$said"
+      - name: Pack the program
+        run: tar -czf screen-renderer-linux-amd64.tar.gz -C target/release screen-renderer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-amd64
+          path: screen-renderer-linux-amd64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [look, darwin, linux-arm64, linux-amd64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: files
+          merge-multiple: true
+      - name: Write the checksums
+        working-directory: files
+        run: >-
+          sha256sum
+          screen-renderer-darwin-arm64.tar.gz
+          screen-renderer-darwin-amd64.tar.gz
+          screen-renderer-linux-arm64.tar.gz
+          screen-renderer-linux-amd64.tar.gz
+          > SHA256SUMS
+      - name: Publish the release with its files
+        working-directory: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.look.outputs.version }}
+        run: >-
+          gh release create "v$VERSION"
+          --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA"
+          --title "screen-renderer $VERSION"
+          --generate-notes
+          --latest
+          screen-renderer-darwin-arm64.tar.gz
+          screen-renderer-darwin-amd64.tar.gz
+          screen-renderer-linux-arm64.tar.gz
+          screen-renderer-linux-amd64.tar.gz
+          SHA256SUMS
