@@ -1,0 +1,107 @@
+[
+  {
+    "requirement": "A commit that reaches main is released under its version",
+    "scenario": "What starts the workflow",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "a_push_to_main_alone_starts_the_release_and_no_run_is_cancelled"
+  },
+  {
+    "requirement": "A commit that reaches main is released under its version",
+    "scenario": "What makes the tag",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "one_step_writes_to_the_repository_and_gives_the_release_its_five_files"
+  },
+  {
+    "requirement": "Only a new version is released",
+    "scenario": "A version that is new",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "a_version_higher_than_each_released_one_is_new"
+  },
+  {
+    "requirement": "Only a new version is released",
+    "scenario": "A version that is not new",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "a_version_that_is_released_or_lower_or_no_three_numbers_is_refused_with_its_name"
+  },
+  {
+    "requirement": "Only a new version is released",
+    "scenario": "Tags that cannot be read",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "tags_that_cannot_be_read_end_the_step"
+  },
+  {
+    "requirement": "Only a new version is released",
+    "scenario": "What waits for the look",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "each_build_waits_for_the_look_and_the_release_for_each_build"
+  },
+  {
+    "requirement": "Only a new version is released",
+    "scenario": "A push while a release is built",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "a_push_to_main_alone_starts_the_release_and_no_run_is_cancelled"
+  },
+  {
+    "requirement": "A pull request into main brings a new version",
+    "scenario": "The step of the check",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "the_check_of_a_pull_request_into_main_runs_the_step_of_the_release"
+  },
+  {
+    "requirement": "A release holds the program for each system that has an engine",
+    "scenario": "The files of a release",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "one_step_writes_to_the_repository_and_gives_the_release_its_five_files"
+  },
+  {
+    "requirement": "A release holds the program for each system that has an engine",
+    "scenario": "A build that fails for one system",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "each_build_waits_for_the_look_and_the_release_for_each_build"
+  },
+  {
+    "requirement": "A release tells the checksum of each archive",
+    "scenario": "The archives of a release",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "the_commands_of_the_readme_unpack_the_program_of_each_system"
+  },
+  {
+    "requirement": "A release tells the checksum of each archive",
+    "scenario": "An archive with another byte",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "the_commands_of_the_readme_unpack_no_archive_that_differs_from_its_checksum"
+  },
+  {
+    "requirement": "The README installs the program from a release",
+    "scenario": "The commands of the README",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "the_commands_of_the_readme_unpack_the_program_of_each_system"
+  },
+  {
+    "requirement": "The README installs the program from a release",
+    "scenario": "A download that differs from its checksum",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "the_commands_of_the_readme_unpack_no_archive_that_differs_from_its_checksum"
+  },
+  {
+    "requirement": "The README installs the program from a release",
+    "scenario": "What the section says",
+    "kind": "test",
+    "path": "tests/scripts/releases.rs",
+    "name": "the_readme_gives_the_release_before_the_build_and_says_what_it_needs"
+  }
+]
