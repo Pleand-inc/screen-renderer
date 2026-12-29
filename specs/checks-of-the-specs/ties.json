@@ -1,0 +1,51 @@
+[
+  {
+    "requirement": "`released-tools.json` names the version of `spec-units`",
+    "scenario": "The entry of the tool",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "the_entry_of_the_tool_names_its_release_and_a_checksum_for_each_system"
+  },
+  {
+    "requirement": "git holds nothing of `spec-units`",
+    "scenario": "No submodule of the tool",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "git_tracks_nothing_of_the_tool"
+  },
+  {
+    "requirement": "git holds nothing of `spec-units`",
+    "scenario": "A folder that a checkout kept",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "a_folder_of_the_tool_that_a_checkout_kept_is_ignored"
+  },
+  {
+    "requirement": "git holds nothing of `spec-units`",
+    "scenario": "A folder of that name below the root",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "a_folder_with_the_name_of_the_tool_below_the_root_is_not_ignored"
+  },
+  {
+    "requirement": "The job of CI checks the specs with the program of the named version",
+    "scenario": "The step of the job",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "one_step_of_the_workflows_names_the_tool_and_checks_the_specs_after_the_install"
+  },
+  {
+    "requirement": "The job of CI checks the specs with the program of the named version",
+    "scenario": "What the step may not hold",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "nothing_keeps_the_check_of_the_specs_from_the_root_or_its_failure_from_the_run"
+  },
+  {
+    "requirement": "The README starts the tool through its named version",
+    "scenario": "What the section says",
+    "kind": "test",
+    "path": "tests/scripts/specs.rs",
+    "name": "the_readme_starts_the_tool_by_its_script_alone_and_says_where_its_version_stands"
+  }
+]

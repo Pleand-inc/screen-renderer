@@ -1,15 +1,15 @@
 [package]
 name = "screen-renderer"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Compares the screens of two running builds of a web app, and writes what changed as facts with pictures"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Pleand-inc/screen-renderer"
 publish = false
-exclude = ["code-checks", "spec-units"]
+exclude = ["code-checks"]
 
 [workspace]
-exclude = ["code-checks", "spec-units"]
+exclude = ["code-checks"]
 
 [dependencies]
 miniz_oxide = "0.9"

@@ -15,6 +15,10 @@ pub const SCRIPTS: [&str; 3] = [
     "tests/screens/what-appears.ts",
 ];
 
+pub const CHECK: &str = ".github/workflows/check.yml";
+
+pub const SYSTEMS: [&str; 4] = ["darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64"];
+
 pub struct Ended {
     pub is_well: bool,
     pub said: String,
@@ -35,14 +39,39 @@ pub fn text_of(path: &str) -> String {
 }
 
 pub fn tracked_files() -> Vec<String> {
-    let listed = ended(Command::new("git").current_dir(ROOT).args([
-        "ls-files",
-        "--",
-        ":!code-checks",
-        ":!spec-units",
-    ]));
+    let listed =
+        ended(
+            Command::new("git")
+                .current_dir(ROOT)
+                .args(["ls-files", "--", ":!code-checks"]),
+        );
     assert!(listed.is_well, "{}", listed.said);
     listed.said.lines().map(str::to_string).collect()
+}
+
+fn is_a_name(line: &str) -> bool {
+    line.ends_with(':')
+        && line
+            .strip_prefix("  ")
+            .is_some_and(|name| !name.starts_with(' '))
+}
+
+pub fn job_of(workflow: &str, name: &str) -> String {
+    let text = text_of(workflow);
+    let (_, jobs) = text.split_once("\njobs:\n").unwrap();
+    let job = jobs
+        .lines()
+        .skip_while(|line| *line != format!("  {name}:"))
+        .skip(1)
+        .take_while(|line| !is_a_name(line))
+        .collect::<Vec<_>>();
+    assert!(!job.is_empty(), "{workflow} holds no job {name}");
+    job.join("\n")
+}
+
+pub fn git(folder: &Path, words: &[&str]) {
+    let run = ended(Command::new("git").current_dir(folder).args(words));
+    assert!(run.is_well, "{}", run.said);
 }
 
 impl FolderOfATest {
