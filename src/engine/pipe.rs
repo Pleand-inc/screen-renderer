@@ -16,7 +16,7 @@ use crate::engine::traffic::{Event, Traffic};
 const GIVE_THE_ENGINE_ITS_PIPE_ITS_HOLD_AND_THE_FILE_OF_WHAT_IT_SAYS: &str =
     r#"said="$1"; shift; exec "$0" "$@" 3<&0 4>&1 </dev/null >&2 2>"$said""#;
 
-const FLAGS: [&str; 15] = [
+const FLAGS: [&str; 16] = [
     "--remote-debugging-pipe",
     "--no-first-run",
     "--hide-scrollbars",
@@ -25,6 +25,7 @@ const FLAGS: [&str; 15] = [
     "--disable-lcd-text",
     "--font-render-hinting=none",
     "--disable-partial-raster",
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
     "--disable-background-networking",
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
@@ -432,6 +433,7 @@ mod tests {
         for flag in [
             "--disable-partial-raster",
             "--mute-audio",
+            "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
             "--run-all-compositor-stages-before-draw",
             "--user-data-dir=/profile",
             "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
