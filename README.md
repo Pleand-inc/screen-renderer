@@ -154,10 +154,9 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 ```sh
 git submodule update --init
 (cd code-checks && pnpm install --frozen-lockfile --ignore-scripts)
-(cd spec-units && cargo build --release --locked)
 ```
 
-`code-checks` holds the checks of the code and `spec-units` the tool that keeps the specs. The commands need Rust 1.100.1, Node 26.15.0 and pnpm 12.26.0. `oxlint`, `oxfmt` and `tsrs` are in `code-checks/node_modules/.bin`, which goes on the path:
+`code-checks` holds the checks of the code. `node code-checks/scripts/run-a-released-tool.ts spec-units` starts `spec-units`, the tool that keeps the specs, in the version that stands in `released-tools.json`, and downloads it once for a computer. The commands need Rust 1.100.1, Node 26.15.0 and pnpm 12.26.0. `oxlint`, `oxfmt` and `tsrs` are in `code-checks/node_modules/.bin`, which goes on the path:
 
 ```sh
 export PATH="$PWD/code-checks/node_modules/.bin:$PATH"
@@ -175,9 +174,9 @@ The scripts that the engine runs, `src/page/*.ts`, are TypeScript. `build.rs` ta
 | `oxfmt --check` | the format of the scripts |
 | `tsrs -p tsconfig.json` | the types of the scripts |
 | `cargo test` | the code, with the engine and small pages of the tests |
-| `spec-units/target/release/spec-units check` | the specs and the open units |
+| `node code-checks/scripts/run-a-released-tool.ts spec-units check` | the specs and the open units |
 
-A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `spec-units start <name>` on the branch of the work. A pull request goes into `develop`. The merge of `develop` into `main` is a release: raise `version` in `Cargo.toml`, and in `Cargo.lock` with it, before it.
+A change of what the tool does is a unit: a proposal, a design and the changes of the specs in `units/open/<name>/`, made with `node code-checks/scripts/run-a-released-tool.ts spec-units start <name>` on the branch of the work. A pull request goes into `develop`. The merge of `develop` into `main` is a release: raise `version` in `Cargo.toml`, and in `Cargo.lock` with it, before it.
 
 `SCREEN_RENDERER_WITHOUT_A_SANDBOX=1 cargo test` runs the tests on a system that gives the engine no sandbox. The tests need a font with Korean, such as `fonts-noto-cjk`.
 

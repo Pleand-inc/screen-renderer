@@ -7,4 +7,5 @@ mod folder_of_a_test;
 mod folders;
 mod releases;
 mod settings;
+mod specs;
 mod support;
