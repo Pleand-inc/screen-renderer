@@ -5,11 +5,9 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::folder_of_a_test::{FolderOfATest, folder_of};
-use crate::support::{Ended, ended, text_of};
+use crate::support::{CHECK, Ended, SYSTEMS, ended, git, job_of, text_of};
 
 const RELEASE: &str = ".github/workflows/release.yml";
-
-const CHECK: &str = ".github/workflows/check.yml";
 
 const STEP: &str = "Fail when the version is not new";
 
@@ -17,29 +15,7 @@ const ONLY_FOR_MAIN: &str = "        if: github.base_ref == 'main'\n";
 
 const JOBS_THAT_BUILD: [&str; 3] = ["darwin", "linux-arm64", "linux-amd64"];
 
-const SYSTEMS: [&str; 4] = ["darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64"];
-
 const RELEASES: &str = "https://github.com/Pleand-inc/screen-renderer/releases/latest/download";
-
-fn is_a_name(line: &str) -> bool {
-    line.ends_with(':')
-        && line
-            .strip_prefix("  ")
-            .is_some_and(|name| !name.starts_with(' '))
-}
-
-fn job_of(workflow: &str, name: &str) -> String {
-    let text = text_of(workflow);
-    let (_, jobs) = text.split_once("\njobs:\n").unwrap();
-    let job = jobs
-        .lines()
-        .skip_while(|line| *line != format!("  {name}:"))
-        .skip(1)
-        .take_while(|line| !is_a_name(line))
-        .collect::<Vec<_>>();
-    assert!(!job.is_empty(), "{workflow} holds no job {name}");
-    job.join("\n")
-}
 
 fn step_in(job: &str) -> String {
     let steps = job
@@ -56,11 +32,6 @@ fn commands_of(step: &str) -> String {
         .lines()
         .flat_map(|line| [line.trim_start_matches("          "), "\n"])
         .collect()
-}
-
-fn git(folder: &Path, words: &[&str]) {
-    let run = ended(Command::new("git").current_dir(folder).args(words));
-    assert!(run.is_well, "{}", run.said);
 }
 
 fn repository_with(name: &str, tags: &[&str]) -> FolderOfATest {
