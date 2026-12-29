@@ -8,11 +8,11 @@ States in which language the scripts are written that the tool gives to the engi
 
 ### Requirement: The scripts are TypeScript and the repository holds no JavaScript
 
-Outside `code-checks/` and `spec-units/`, git tracks no file whose name ends in `.js`, `.mjs`, `.cjs` or `.jsx`, and no `package.json`. The scripts are `src/page/reader.ts`, `src/page/same_for_both_builds.ts` and `tests/screens/what-appears.ts`.
+Outside `code-checks/`, git tracks no file whose name ends in `.js`, `.mjs`, `.cjs` or `.jsx`, and no `package.json`. The scripts are `src/page/reader.ts`, `src/page/same_for_both_builds.ts` and `tests/screens/what-appears.ts`.
 
 #### Scenario: The files that git tracks
 
-- **WHEN** the files that git tracks outside `code-checks/` and `spec-units/` are listed
+- **WHEN** the files that git tracks outside `code-checks/` are listed
 - **THEN** none ends in `.js`, `.mjs`, `.cjs` or `.jsx`, none is a `package.json`, and `src/page/reader.ts`, `src/page/same_for_both_builds.ts` and `tests/screens/what-appears.ts` are among them
 
 ### Requirement: The build takes the types out of a script
@@ -98,7 +98,7 @@ The build script names each of the three scripts to cargo as a file whose change
 
 ### Requirement: The lint of the scripts takes the settings of `code-checks`
 
-`.oxlintrc.json` at the root extends `./code-checks/oxlintrc.json` and ignores `code-checks`, `spec-units` and `target`. Outside its `overrides` it names no rule, and it holds no `plugins`, `jsPlugins` or `categories`: which rules are on is what the settings of `code-checks` say. Outside `code-checks/` and `spec-units/`, git tracks no other settings file of Oxlint, and no script holds a line that turns a rule off. `oxlint --deny-warnings`, run at the root with `code-checks/node_modules/.bin` on the path, reads each TypeScript file outside the ignored folders, and ends with a status other than 0 when it reports a finding or a warning.
+`.oxlintrc.json` at the root extends `./code-checks/oxlintrc.json` and ignores `code-checks`, `spec-units` and `target`. Outside its `overrides` it names no rule, and it holds no `plugins`, `jsPlugins` or `categories`: which rules are on is what the settings of `code-checks` say. Outside `code-checks/`, git tracks no other settings file of Oxlint, and no script holds a line that turns a rule off. `oxlint --deny-warnings`, run at the root with `code-checks/node_modules/.bin` on the path, reads each TypeScript file outside the ignored folders, and ends with a status other than 0 when it reports a finding or a warning.
 
 #### Scenario: The settings of the lint
 
@@ -107,7 +107,7 @@ The build script names each of the three scripts to cargo as a file whose change
 
 #### Scenario: Another settings file or a line that turns a rule off
 
-- **WHEN** the files that git tracks outside `code-checks/` and `spec-units/` are read
+- **WHEN** the files that git tracks outside `code-checks/` are read
 - **THEN** `.oxlintrc.json` at the root is the one settings file of Oxlint, and no TypeScript file holds `oxlint-disable` or `eslint-disable`
 
 #### Scenario: A file of an ignored folder
