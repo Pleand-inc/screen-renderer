@@ -1,12 +1,17 @@
+use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::thread;
+use std::time::Duration;
+
+use screen_renderer::{Comparison, compare};
 
 use crate::support::app::{Answer, App};
 use crate::support::command::{
     command, comparing, ended, nothing_holds_what_is_left_in, pids_of_the_engines_of, send,
     started, unfinished_in, wait_until,
 };
+use crate::support::engines::{children_of, those_that_run_of};
 use crate::support::{
     A_MOUSE_ALONE, A_TOUCH_SCREEN_ALONE, NARROW, Trial, WHAT_POINTS, WIDE, folder_of, screen,
     that_writes,
@@ -451,43 +456,88 @@ fn the_version_names_the_commit_and_the_engine() {
     );
 }
 
-fn slow_trial() -> Trial {
-    let app = || App::that_answers(|_| Answer::page("<p>slow</p>").after(3000));
+fn slow_trial_with_status(status: u32) -> Trial {
+    let answer = Answer::page("<p>slow</p>").with_status(status).after(3000);
+    let app = || {
+        let answer = answer.clone();
+        App::that_answers(move |_| answer.clone())
+    };
     Trial::of(app(), app())
+}
+
+fn slow_trial() -> Trial {
+    slow_trial_with_status(200)
 }
 
 #[test]
 fn no_engine_runs_on_after_any_end_of_the_command() {
     let ends = [
-        ("-INT", "int"),
-        ("-TERM", "term"),
-        ("-KILL", "kill"),
-        ("", "by-itself"),
+        ("-INT", "int", 200),
+        ("-TERM", "term", 200),
+        ("-HUP", "hup", 200),
+        ("-KILL", "kill", 200),
+        ("", "after-a-failure", 500),
+        ("", "after-a-comparison", 200),
     ];
-    let runs = ends.map(|(signal, name)| {
+    let runs = ends.map(|(signal, name, status)| {
         thread::spawn(move || {
             let folder = folder_of(&format!("ends-{name}"));
-            let trial = slow_trial();
+            let trial = slow_trial_with_status(status);
             let mut run = started(&mut comparing(&folder, &trial.request()));
             assert!(
                 wait_until(|| !trial.before.asked_for().is_empty()),
                 "{name}"
             );
-            assert!(!pids_of_the_engines_of(&folder).is_empty(), "{name}");
+            let engines = pids_of_the_engines_of(&folder);
+            let started_by_them = children_of(&engines);
+            assert!(!started_by_them.is_empty(), "{name}");
             if !signal.is_empty() {
                 send(signal, &run.id().to_string());
             }
-            let status = run.wait().unwrap();
-            assert_eq!(status.success(), signal.is_empty(), "{name}");
-            assert!(
-                wait_until(|| pids_of_the_engines_of(&folder).is_empty()),
-                "{name}"
-            );
+            let has_compared = run.wait().unwrap().success();
+            let pids = [engines, started_by_them].concat();
+            assert!(wait_until(|| those_that_run_of(&pids).is_empty()), "{name}");
+            assert_eq!(has_compared, name == "after-a-comparison", "{name}");
         })
     });
     for run in runs {
         run.join().unwrap();
     }
+}
+
+#[test]
+fn nothing_of_an_engine_that_was_given_up_runs_beside_the_next() {
+    let folder = folder_of("given-up");
+    let before = App::that_answers(|asked| {
+        if asked.times_before == 0 {
+            Answer::page("<p>hangs</p><script>for (;;);</script>")
+        } else {
+            Answer::page("<p>one</p>").after(3000)
+        }
+    });
+    let trial = Trial::of(before, App::of_pages(&[("/", "<p>one</p>")]));
+    let request = folder.join("request.json");
+    fs::write(&request, trial.request()).unwrap();
+    let comparison = Comparison {
+        without_a_sandbox: env::var_os("SCREEN_RENDERER_WITHOUT_A_SANDBOX").is_some(),
+        longest_wait: Duration::from_secs(6),
+        ..Comparison::of(request, folder.join("out"))
+    };
+    let run = thread::spawn(move || compare(&comparison).unwrap());
+    assert!(wait_until(|| !trial.before.asked_for().is_empty()));
+    let [unfinished] = &unfinished_in(&folder)[..] else {
+        panic!("not one folder of a run")
+    };
+    let engines = pids_of_the_engines_of(&unfinished.join("engines/0/0"));
+    let given_up = [children_of(&engines), engines].concat();
+    assert!(given_up.len() > 1);
+    assert!(wait_until(|| !trial.before.asked_for().is_empty()));
+    assert!(wait_until(|| those_that_run_of(&given_up).is_empty()));
+    assert_ne!(
+        pids_of_the_engines_of(&unfinished.join("engines/0/1")),
+        Vec::<String>::new()
+    );
+    assert_eq!(run.join().unwrap().compared, 1);
 }
 
 #[test]

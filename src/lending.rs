@@ -168,7 +168,7 @@ fn lent_in(folder: &Unfinished, start: &Start) -> Result<(), Failure> {
     });
     thread::spawn(move || read_the_input(io::stdin().lock(), &events));
     let end = told_until_an_end(&mut engine, &noted);
-    engine.end_at_once().map_err(Failure::Engine)?;
+    engine.end().map_err(Failure::Engine)?;
     let_the_last_messages_out(&writer);
     match end {
         End::OfTheInput => Ok(()),

@@ -9,4 +9,5 @@ mod hovers;
 mod lending;
 mod materials;
 mod pictures;
+mod room;
 mod support;

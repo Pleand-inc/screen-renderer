@@ -8,6 +8,7 @@ mod page;
 mod place;
 mod points;
 mod request;
+mod room;
 mod run;
 mod screen;
 mod unfinished;
@@ -16,9 +17,7 @@ mod words;
 use std::fmt;
 use std::fs;
 use std::io;
-use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::thread;
 use std::time::{Duration, SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use engine::archive::{self, installed_engine};
@@ -32,6 +31,7 @@ use unfinished::Unfinished;
 pub use engine::archive::VERSION as VERSION_OF_THE_ENGINE;
 pub use engine::pipe::Scale;
 pub use lending::{Host, Lending};
+pub use room::Room;
 
 const NAME_OF_THE_MATERIALS: &str = "materials.json";
 
@@ -88,6 +88,7 @@ pub struct Comparison {
     pub out: PathBuf,
     pub without_a_sandbox: bool,
     pub longest_wait: Duration,
+    pub room: Option<Room>,
 }
 
 impl Comparison {
@@ -98,6 +99,7 @@ impl Comparison {
             out,
             without_a_sandbox: false,
             longest_wait: LONGEST_WAIT,
+            room: None,
         }
     }
 }
@@ -118,6 +120,7 @@ pub struct Hovering {
     pub out: PathBuf,
     pub without_a_sandbox: bool,
     pub longest_wait: Duration,
+    pub room: Option<Room>,
 }
 
 impl Hovering {
@@ -128,6 +131,7 @@ impl Hovering {
             out,
             without_a_sandbox: false,
             longest_wait: LONGEST_WAIT,
+            room: None,
         }
     }
 }
@@ -177,15 +181,19 @@ fn request_read(
 
 fn carried_out_in<Done>(
     out: &Path,
-    (request, (without_a_sandbox, patience)): (Request, (bool, Duration)),
+    (request, (without_a_sandbox, patience, room)): (Request, (bool, Duration, Option<Room>)),
     write: impl FnOnce(Plan, &Folder) -> Result<Done, Failure>,
 ) -> Result<Done, Failure> {
     check_that_it_is_free(out)?;
     let unfinished = Unfinished::beside(out).map_err(Failure::Unfinished)?;
     let plan = || {
         check_the_apps(&request).map_err(Failure::Run)?;
-        let cores = thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
-        let folder = Folder::made_at(unfinished.result(), cores).map_err(Failure::Files)?;
+        let room = room.unwrap_or_else(Room::now);
+        if let Some(line) = room.line_when_it_is_short() {
+            eprintln!("{line}");
+        }
+        let engines = room.engines();
+        let folder = Folder::made_at(unfinished.result(), engines).map_err(Failure::Files)?;
         let plan = Plan {
             program: install()?,
             engines: unfinished.folder().join("engines"),
@@ -193,7 +201,7 @@ fn carried_out_in<Done>(
             pictures: folder.pictures(),
             without_a_sandbox,
             patience,
-            lanes: cores.get(),
+            lanes: engines.get(),
             begun_at: milliseconds_now()?,
             request,
         };
@@ -213,7 +221,11 @@ fn carried_out_in<Done>(
 
 pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
     let request = request_read(&comparison.request, request_in)?;
-    let settings = (comparison.without_a_sandbox, comparison.longest_wait);
+    let settings = (
+        comparison.without_a_sandbox,
+        comparison.longest_wait,
+        comparison.room,
+    );
     let outcome = carried_out_in(&comparison.out, (request, settings), written)?;
     Ok(Outcome {
         materials: comparison.out.join(NAME_OF_THE_MATERIALS),
@@ -223,7 +235,11 @@ pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
 
 pub fn hovers(hovering: &Hovering) -> Result<HoverOutcome, Failure> {
     let request = request_read(&hovering.request, request_of_one_build_in)?;
-    let settings = (hovering.without_a_sandbox, hovering.longest_wait);
+    let settings = (
+        hovering.without_a_sandbox,
+        hovering.longest_wait,
+        hovering.room,
+    );
     let outcome = carried_out_in(&hovering.out, (request, settings), drawn)?;
     Ok(HoverOutcome {
         materials: hovering.out.join(NAME_OF_THE_MATERIALS),

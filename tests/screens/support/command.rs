@@ -142,6 +142,22 @@ pub fn unfinished_in(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+fn engines_started_in(folder: &Path) -> usize {
+    let runs = unfinished_in(folder).into_iter();
+    let started = runs.filter_map(|run| fs::read_dir(run.join("engines")).ok());
+    started.map(Iterator::count).sum()
+}
+
+pub fn most_engines_started_in(folder: &Path, has_ended: impl FnMut() -> bool) -> usize {
+    let mut has_ended = has_ended;
+    let mut most = 0;
+    while !has_ended() {
+        most = most.max(engines_started_in(folder));
+        thread::sleep(Duration::from_millis(20));
+    }
+    most
+}
+
 pub fn nothing_holds_what_is_left_in(folder: &Path) -> bool {
     let is_free = |left: &PathBuf| {
         let lock = File::open(left.join("lock"));
