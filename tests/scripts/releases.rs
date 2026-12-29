@@ -54,7 +54,7 @@ fn commands_of(step: &str) -> String {
     let (_, commands) = step.split_once("        run: |\n").unwrap();
     commands
         .lines()
-        .map(|line| format!("{}\n", line.trim_start_matches("          ")))
+        .flat_map(|line| [line.trim_start_matches("          "), "\n"])
         .collect()
 }
 
@@ -172,7 +172,7 @@ fn each_build_waits_for_the_look_and_the_release_for_each_build() {
 #[test]
 fn one_step_writes_to_the_repository_and_gives_the_release_its_five_files() {
     let text = text_of(RELEASE);
-    assert_eq!(text.matches(": write").count(), 1);
+    assert_eq!(text.matches(": write\n").count(), 1);
     assert_eq!(text.matches("github.token").count(), 1);
     assert!(text.contains("\npermissions:\n  contents: read\n"));
     let publish = job_of(RELEASE, "publish");
