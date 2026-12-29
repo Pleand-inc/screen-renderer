@@ -76,6 +76,8 @@ The caller gets an engine without a window, a sound or a port, with an empty pro
 
 The call ends with 0 when its standard input ends, without waiting for an answer: read each answer that you need before you close the input. It ends with 1 when the engine ends before the input does, when a message cannot be written because the caller closed the standard output, and when the engine cannot be installed. What a call left that was stopped by a signal or killed is cleared by a later one that starts when the engine of that call runs no more.
 
+`compare` and `hovers` draw with several engines at once: one for each core that is idle when the run starts and for each GB of memory that is free then, whichever is less, and no more than the cores that the run may use. Two are started where the memory holds them, also when no core is idle. When there is room for fewer engines than cores, the run says so on the standard error.
+
 A run of `compare` or `hovers` ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and each call ends with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
 
 ## The folder

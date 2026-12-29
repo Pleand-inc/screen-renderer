@@ -35,6 +35,15 @@ pub fn children_of(pids: &[String]) -> Vec<String> {
     listed.lines().map(str::to_string).collect()
 }
 
+pub fn those_that_run_of(pids: &[String]) -> Vec<String> {
+    let listed = Command::new("ps")
+        .args(["-o", "pid=", "-p", &pids.join(",")])
+        .output()
+        .unwrap();
+    let listed = String::from_utf8(listed.stdout).unwrap();
+    listed.lines().map(str::to_string).collect()
+}
+
 pub fn connections_of(pids: &[String]) -> Vec<String> {
     let listed = Command::new("lsof")
         .args(["-nP", "-i", "-a", "-Fn", "-p", &pids.join(",")])
