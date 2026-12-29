@@ -25,6 +25,12 @@ pub const WIDE: &str =
 pub const NARROW: &str =
     r#"{ "name": "narrow", "width": 360, "height": 900, "touch": false, "scheme": "light" }"#;
 
+pub const WHAT_POINTS: &str = "['hover: hover', 'any-hover: hover', 'pointer: fine', 'any-pointer: fine', 'pointer: coarse', 'any-pointer: coarse'].filter(asked => matchMedia(`(${asked})`).matches).join(', ')";
+
+pub const A_MOUSE_ALONE: &str = "hover: hover, any-hover: hover, pointer: fine, any-pointer: fine";
+
+pub const A_TOUCH_SCREEN_ALONE: &str = "pointer: coarse, any-pointer: coarse";
+
 pub struct Trial {
     pub before: App,
     pub after: App,

@@ -7,7 +7,10 @@ use crate::support::command::{
     command, comparing, ended, nothing_holds_what_is_left_in, pids_of_the_engines_of, send,
     started, unfinished_in, wait_until,
 };
-use crate::support::{NARROW, Trial, WIDE, folder_of, screen, that_writes};
+use crate::support::{
+    A_MOUSE_ALONE, A_TOUCH_SCREEN_ALONE, NARROW, Trial, WHAT_POINTS, WIDE, folder_of, screen,
+    that_writes,
+};
 
 fn looks_of(told: &crate::support::told::Told) -> Vec<(String, String)> {
     let changes = told.materials.changes.iter();
@@ -77,12 +80,9 @@ fn a_look_has_its_pointer_and_its_scheme_and_nothing_of_the_other() {
 #[test]
 fn a_look_without_a_touch_screen_has_a_mouse_and_one_with_it_has_none() {
     let touch = WIDE.replace("wide", "touch").replace("false", "true");
-    let told = Trial::of_bodies(
-        "<p>-</p>",
-        &that_writes("['hover: hover', 'any-hover: hover', 'pointer: fine', 'any-pointer: fine'].map(asked => matchMedia(`(${asked})`).matches).join(' ')"),
-    )
-    .in_looks(&[WIDE, &touch])
-    .told("mouse");
+    let told = Trial::of_bodies("<p>-</p>", &that_writes(WHAT_POINTS))
+        .in_looks(&[WIDE, &touch])
+        .told("mouse");
     let texts = told
         .materials
         .changes
@@ -90,7 +90,7 @@ fn a_look_without_a_touch_screen_has_a_mouse_and_one_with_it_has_none() {
         .map(|change| change.texts[0].after.clone());
     assert_eq!(
         texts.collect::<Vec<_>>(),
-        ["true true true true", "false false false false"]
+        [A_MOUSE_ALONE, A_TOUCH_SCREEN_ALONE]
     );
 }
 

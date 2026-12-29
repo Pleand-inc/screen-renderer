@@ -38,6 +38,16 @@ fn a_row_that_answers_the_hover_of_its_link_is_drawn_in_that_color() {
 }
 
 #[test]
+fn a_style_for_a_mouse_alone_is_drawn_under_the_pointer() {
+    let drawn = Drawing::of_body(
+        "<style>a { display: block; width: 100px; height: 40px; background: rgb(0, 0, 0) } @media (hover: hover) { a:hover { background: rgb(255, 0, 0) } }</style><a href=/x></a>",
+    )
+    .drawn("hover-style-for-a-mouse");
+    assert_eq!(drawn.at_rest(0).at(50, 20), BLACK);
+    assert_eq!(drawn.under_the_pointer(0).at(50, 20), RED);
+}
+
+#[test]
 fn a_layer_that_a_script_draws_when_a_mouse_comes_is_drawn_and_goes_when_it_leaves() {
     let (drawing, drawn) = in_two_looks(
         "<style>button { all: unset; display: block; width: 80px; height: 30px } #layer { display: none; width: 100px; height: 40px; background: rgb(0, 0, 255) } #layer.open { display: block } .room { height: 200px }</style><button id=opens>Go</button><div id=layer></div><div class=room></div><script>opens.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') layer.classList.add('open') }); opens.addEventListener('pointerleave', () => layer.classList.remove('open'))</script>",
