@@ -232,6 +232,29 @@ pub struct Capture {
     pub clip: Clip,
 }
 
+#[derive(Serialize)]
+pub struct CaptureOfTheWindow {
+    pub format: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Frame {
+    pub id: String,
+    pub parent_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct FrameWithItsFrames {
+    pub frame: Frame,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameTree {
+    pub frame_tree: FrameWithItsFrames,
+}
+
 #[derive(Deserialize)]
 pub struct Shot {
     pub data: String,

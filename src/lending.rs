@@ -1,3 +1,6 @@
+mod keeping;
+
+use std::collections::BTreeMap;
 use std::env;
 use std::fmt;
 use std::io::{self, BufRead, Write};
@@ -6,8 +9,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::engine::pipe::{self, Engine, Inbox, Incoming, Purpose, Scale, Start};
+use crate::engine::pipe::{self, Engine, Heading, Inbox, Incoming, Purpose, Scale, Start};
 use crate::unfinished::{self, Unfinished};
+use keeping::{Keeper, Order};
 
 const NAME_OF_THE_PROFILES: &str = "screen-renderer-engine";
 
@@ -86,14 +90,14 @@ pub struct Lending {
     pub without_a_sandbox: bool,
 }
 
-enum End {
+pub enum End {
     OfTheInput,
     OfTheEngine,
     NotRead(io::Error),
     NotWritten(io::Error),
 }
 
-enum Event {
+pub enum Event {
     Asked(Vec<u8>),
     Ended(End),
 }
@@ -120,33 +124,84 @@ fn read_the_input(mut from: impl BufRead, events: &Sender<Event>) {
     }
 }
 
+#[derive(Default)]
+struct Awaited {
+    answers: BTreeMap<i64, Sender<Vec<u8>>>,
+}
+
+impl Awaited {
+    fn taken_by(&mut self, text: &[u8]) -> Option<Sender<Vec<u8>>> {
+        if self.answers.is_empty() {
+            return None;
+        }
+        let heading = serde_json::from_slice::<Heading>(text).ok()?;
+        self.answers.remove(&heading.id?)
+    }
+}
+
 fn written_until_an_end(messages: &Receiver<Incoming>, mut to: impl Write) -> End {
+    let mut awaited = Awaited::default();
     for incoming in messages {
-        match incoming {
-            Incoming::Said { mut text, .. } => {
-                text.push(b'\n');
-                if let Err(cause) = to.write_all(&text).and_then(|()| to.flush()) {
-                    return End::NotWritten(cause);
+        let mut text = match incoming {
+            Incoming::Said { text, .. } => match awaited.taken_by(&text) {
+                Some(answer) => {
+                    drop(answer.send(text));
+                    continue;
                 }
+                None => text,
+            },
+            Incoming::OfTheTool { text } => text,
+            Incoming::Awaited { id, answer } => {
+                awaited.answers.insert(id, answer);
+                continue;
             }
             Incoming::Ended { .. } | Incoming::Stop => return End::OfTheEngine,
+        };
+        text.push(b'\n');
+        if let Err(cause) = to.write_all(&text).and_then(|()| to.flush()) {
+            return End::NotWritten(cause);
         }
     }
     End::OfTheEngine
 }
 
-fn told_until_an_end(engine: &mut Engine, events: &Receiver<Event>) -> End {
-    for event in events {
-        match event {
-            Event::Asked(message) => {
-                if engine.tell(message).is_err() {
-                    return End::OfTheEngine;
-                }
-            }
-            Event::Ended(end) => return end,
+struct Desk {
+    events: Receiver<Event>,
+    engine: Sender<Event>,
+    caller: Sender<Incoming>,
+}
+
+impl Desk {
+    fn keeper(&self, number: i64) -> Keeper {
+        Keeper {
+            engine: self.engine.clone(),
+            caller: self.caller.clone(),
+            number,
         }
     }
-    End::OfTheEngine
+
+    fn served_until_an_end(&self, engine: &mut Engine) -> End {
+        let mut kept = 0;
+        for event in &self.events {
+            let message = match event {
+                Event::Asked(message) => message,
+                Event::Ended(end) => return end,
+            };
+            match Order::read(message) {
+                Ok(order) => {
+                    kept += 1;
+                    let keeper = self.keeper(kept);
+                    thread::spawn(move || keeper.carry_out(&order));
+                }
+                Err(message) => {
+                    if engine.tell(message).is_err() {
+                        return End::OfTheEngine;
+                    }
+                }
+            }
+        }
+        End::OfTheEngine
+    }
 }
 
 fn let_the_last_messages_out(writer: &JoinHandle<()>) {
@@ -161,13 +216,18 @@ fn lent_in(folder: &Unfinished, start: &Start) -> Result<(), Failure> {
     let inbox = Inbox { sender, receiver };
     let mut engine = Engine::started(start, &folder.result(), &inbox).map_err(Failure::Engine)?;
     let (events, noted) = channel();
+    let desk = Desk {
+        events: noted,
+        engine: events.clone(),
+        caller: inbox.sender.clone(),
+    };
     let ends = events.clone();
     let writer = thread::spawn(move || {
         let end = written_until_an_end(&inbox.receiver, io::stdout().lock());
         drop(ends.send(Event::Ended(end)));
     });
     thread::spawn(move || read_the_input(io::stdin().lock(), &events));
-    let end = told_until_an_end(&mut engine, &noted);
+    let end = desk.served_until_an_end(&mut engine);
     engine.end().map_err(Failure::Engine)?;
     let_the_last_messages_out(&writer);
     match end {

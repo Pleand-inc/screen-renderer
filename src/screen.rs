@@ -240,6 +240,36 @@ fn unfit_of(are_too_high: Option<Builds>, show_nothing: bool) -> Option<Unfit> {
     }))
 }
 
+pub fn look_of_the_whole(picture: &Picture) -> String {
+    let Size { width, height } = picture.size();
+    let whole = Place {
+        top: 0,
+        left: 0,
+        width,
+        height,
+    };
+    look_of(&whole, picture, picture)
+}
+
+pub fn explained(
+    (before, after): (&Picture, &Picture),
+    elements: &Sides<Vec<Element>>,
+    (places, unsteady): (Vec<Place>, &[Place]),
+) -> (Vec<Part>, Vec<Difference>) {
+    let mut differences = differences_between(&elements.before, &elements.after);
+    differences.retain(|difference| {
+        let counts = |place: &Place| difference.counts_for(place);
+        places.iter().any(counts) || !unsteady.iter().any(counts)
+    });
+    let parts = places.into_iter().map(|place| Part {
+        look: look_of(&what_differs_in(&place, (before, after)), before, after),
+        counting: numbers_of_those_that_count(&differences, &place),
+        place,
+    });
+    let parts = parts.collect();
+    (parts, differences)
+}
+
 fn those_that_meet(parts: Vec<Place>, others: &[Place]) -> Vec<Place> {
     let meets = |part: &Place| others.iter().any(|other| other.overlaps(part));
     parts.into_iter().filter(meets).collect()
@@ -355,15 +385,8 @@ impl Studio {
                     what_does_not_fit_in(&self.camera.elements(&opened.page).map_err(&fault)?)
                 }
             };
-            let Size { width, height } = opened.picture.size();
-            let whole = Place {
-                top: 0,
-                left: 0,
-                width,
-                height,
-            };
             Seen::Alone(Alone {
-                look: look_of(&whole, &opened.picture, &opened.picture),
+                look: look_of_the_whole(&opened.picture),
                 differences,
             })
         };
@@ -670,19 +693,7 @@ impl Studio {
         }
         self.keep_both(of, seconds)?;
         let elements = self.elements_of(seconds)?;
-        let mut differences = differences_between(&elements.before, &elements.after);
-        differences.retain(|difference| {
-            let counts = |place: &Place| difference.counts_for(place);
-            parts.iter().any(counts) || !unsteady.iter().any(counts)
-        });
-        let parts = parts
-            .into_iter()
-            .map(|place| Part {
-                look: look_of(&what_differs_in(&place, (before, after)), before, after),
-                counting: numbers_of_those_that_count(&differences, &place),
-                place,
-            })
-            .collect::<Vec<_>>();
+        let (parts, differences) = explained((before, after), &elements, (parts, &unsteady));
         Ok(Seen::Changed(Changed {
             words: self.places_of_the_words(seconds, (&differences, &parts))?,
             parts,

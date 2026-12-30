@@ -3,6 +3,7 @@
 pub mod app;
 pub mod command;
 pub mod engines;
+pub mod kept;
 pub mod lent;
 pub mod told;
 

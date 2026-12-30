@@ -5,10 +5,10 @@ use std::fs;
 use std::io;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::thread;
 
 use serde::Serialize;
 
+use crate::batches::in_batches;
 use crate::elements::Sides;
 use crate::materials::facts::{
     Change, Counted, Files, Hover, Materials, MaterialsOfOneBuild, States,
@@ -91,21 +91,7 @@ impl Folder {
         items: &[Item],
         work: impl Fn(&Item) -> Result<Done, Failure> + Sync,
     ) -> Result<Vec<Done>, Failure> {
-        let threads = self.threads.get();
-        thread::scope(|scope| {
-            let work = &work;
-            let lanes = (0..threads).map(|lane| {
-                scope.spawn(move || {
-                    let items = items.iter().skip(lane).step_by(threads);
-                    items.map(work).collect::<Result<Vec<_>, _>>()
-                })
-            });
-            let mut done = Vec::new();
-            for lane in lanes.collect::<Vec<_>>() {
-                done.extend(lane.join().map_err(Failure::Stopped)??);
-            }
-            Ok(done)
-        })
+        in_batches(self.threads, items, work).map_err(Failure::Stopped)?
     }
 
     pub fn filled(&self, materials: Materials) -> Result<Materials, Failure> {
