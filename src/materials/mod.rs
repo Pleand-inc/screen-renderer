@@ -8,11 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::elements::{self, Named, Sides, Told};
 use crate::hover::compared::Pointed;
 use crate::place::Place;
-use crate::request::{Look, Request, Screen};
+use crate::request::{Request, Screen};
 use crate::screen::{Alone, Build, Changed, Compared, Seen, name_of_a_picture, texts_of};
 use crate::words::{ChangedWord, changed_words};
 use facts::{
-    Change, Counting, Cuts, Difference, DiffersAtEachLoad, EndedElsewhere, Files, Materials,
+    Change, Counting, Cuts, Difference, DiffersAtEachLoad, EndedElsewhere, Files, Look, Materials,
     NotCompared, Page, Shown, State, Text, WholePicture, Word,
 };
 use hovers::RunOfOneBuild;
@@ -22,8 +22,28 @@ const VERSION_OF_THE_FILE: u32 = 1;
 
 const MOST_NAMED_OF_A_TAG: usize = 4;
 
+#[derive(Clone, Debug)]
+pub struct Scope {
+    pub before: String,
+    pub after: String,
+    pub looks: Vec<Look>,
+    pub screens: Vec<Screen>,
+}
+
+impl Scope {
+    pub fn of(request: Request) -> Self {
+        let looks = request.looks.into_iter().map(Look::of_a_request);
+        Self {
+            before: request.before,
+            after: request.after,
+            looks: looks.collect(),
+            screens: request.screens,
+        }
+    }
+}
+
 pub struct Run {
-    pub request: Request,
+    pub scope: Scope,
     pub compared: Vec<Compared>,
     pub begun_at: u64,
 }
@@ -105,7 +125,7 @@ impl Tallied {
 
 impl Run {
     fn screen(&self, number: usize) -> Option<&Screen> {
-        self.request.screens.get(number)
+        self.scope.screens.get(number)
     }
 
     fn shown(&self, number: usize) -> Shown {
@@ -117,7 +137,7 @@ impl Run {
     }
 
     fn name_of_the_look(&self, look: usize) -> String {
-        let look = self.request.looks.get(look);
+        let look = self.scope.looks.get(look);
         look.map_or_default(|look| look.name.clone())
     }
 
@@ -549,10 +569,9 @@ impl Run {
             State::Hover => self.change_under_the_pointer(number, group),
         });
         let changes = changes.collect();
-        let looks: Vec<Look> = self.request.looks.clone();
         let told = (1..).zip(numbered.told);
         let alone = RunOfOneBuild {
-            request: self.request.clone(),
+            scope: self.scope.clone(),
             drawn: self
                 .compared
                 .iter()
@@ -565,9 +584,9 @@ impl Run {
             tool: env!("CARGO_PKG_VERSION").to_string(),
             engine: engine.to_string(),
             begun_at: written_out(self.begun_at),
-            before: self.request.before.clone(),
-            after: self.request.after.clone(),
-            looks,
+            before: self.scope.before.clone(),
+            after: self.scope.after.clone(),
+            looks: self.scope.looks.clone(),
             compared: self.counts().compared,
             not_compared: self.not_compared(),
             changes,

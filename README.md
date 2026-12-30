@@ -1,6 +1,6 @@
 # screen-renderer
 
-`screen-renderer` takes the pictures of the screens of a web app before and after a change, finds what differs, and writes the materials from which an AI agent judges the change and tells a person about it. It also draws the screens of one build at rest and with the pointer over each kind of element that can be pressed, so that an agent can review how they answer the pointer. And it lends its engine to a program, such as the tests of a web app, that speaks to a page itself.
+`screen-renderer` takes the pictures of the screens of a web app before and after a change, finds what differs, and writes the materials from which an AI agent judges the change and tells a person about it. It also draws the screens of one build at rest and with the pointer over each kind of element that can be pressed, so that an agent can review how they answer the pointer. And it lends its engine to a program, such as the tests of a web app, that speaks to a page itself, keeps the screens that this program made, and compares those of two runs.
 
 It is made for agents. It draws with the engine of Chrome and opens no window. It knows nothing of your app: the caller builds and starts both builds, and names the screens.
 
@@ -70,7 +70,8 @@ The request of `hovers` names one running build as `app`, and the looks, the sce
 | --- | --- |
 | `screen-renderer compare <request> --out <folder>` | Compares, and writes the folder |
 | `screen-renderer hovers <request> --out <folder>` | Draws each screen at rest and with the pointer over the first element of each kind, and writes the folder |
-| `screen-renderer engine --reach <host>...` | Starts the engine and passes the messages of its protocol between the caller and the engine |
+| `screen-renderer engine --reach <host>...` | Starts the engine, passes the messages of its protocol between the caller and the engine, and keeps the screens that the caller asks it to keep |
+| `screen-renderer compare-kept <before> <after> --out <folder>` | Compares two folders of kept screens, without an engine and without a build, and writes the folder |
 | `screen-renderer install` | Downloads the engine, about 106 MB, and prints where it is. The first call that needs the engine does it too |
 | `screen-renderer --version` | Prints the version of the tool and of the engine |
 
@@ -96,9 +97,25 @@ The caller gets an engine without a window, a sound or a port, with an empty pro
 
 The call ends with 0 when its standard input ends, without waiting for an answer: read each answer that you need before you close the input. It ends with 1 when the engine ends before the input does, when a message cannot be written because the caller closed the standard output, and when the engine cannot be installed. What a call left that was stopped by a signal or killed is cleared by a later one that starts when the engine of that call runs no more.
 
+One message is for the tool itself. It keeps the page of a session as it stands, such as with a dialog that a test opened, under a name in a folder:
+
+```json
+{"id":7,"sessionId":"<session of the page>","method":"ScreenRenderer.keep","params":{"folder":"screens/after","name":"orders / dialog open / 360"}}
+```
+
+The tool takes the picture of the window and reads the elements, writes both and answers `{"id":7,"sessionId":"…","result":{"picture":"<SHA-256 of the file of the picture>"}}`. It does not wait for the page to rest and does not stop its animations: do so before, and set the size of the window that the picture is to have. The page has one pixel for each CSS pixel. A relative `folder` is one of the folder in which the call was started. A name is any text, a screen takes the place of an earlier one of its name, and no other screen is removed, so give each run an empty folder. Several calls can keep into one folder. A page that cannot be kept is answered with an `error`, one that gives no answer after a minute.
+
+The tool asks the engine in the session of the caller, with ids from -1,000,000,001 downwards, and the caller does not hear those answers: use no such id. A caller that turned on the events of `Runtime` hears of one more world of the page, `screen-renderer`.
+
+`compare-kept` matches the screens of two such folders by their names:
+
+```sh
+screen-renderer compare-kept screens/before screens/after --out changes
+```
+
 `compare` and `hovers` draw with several engines at once: one for each core that is idle when the run starts and for each GB of memory that is free then, whichever is less, and no more than the cores that the run may use. Two are started where the memory holds them, also when no core is idle. When there is room for fewer engines than cores, the run says so on the standard error.
 
-A run of `compare` or `hovers` ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and each call ends with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
+A run of `compare`, `compare-kept` or `hovers` ends with 0 whether it found changes or hovers or none, with 1 when it could not compare or draw, and each call ends with 2 when it was called in a wrong way. `--no-sandbox` starts the engine without its sandbox, for a container or a system that gives none. The engine is kept in `~/Library/Caches/screen-renderer` on macOS and `~/.cache/screen-renderer` on Linux, or in the folder that `SCREEN_RENDERER_CACHE` names.
 
 ## The folder
 
@@ -124,6 +141,8 @@ The parts of `materials.json`:
 
 Each place is one on the whole picture, in pixels.
 
+`compare-kept` writes the same folder. There a scene is the name of a kept screen, its address the path and the query at which the page stood, and its look the width of its picture. `looks` holds the widths alone, the places of the words are empty, `engine` names each version that drew one of the screens, and `notCompared`, `differsAtEachLoad`, `endedElsewhere`, `hovers` and `notHovered` are empty.
+
 The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` the cut and the whole screen of each hover at rest and under the pointer, named `hover-<number>-rest.png` and `hover-<number>-hover.png`. The parts of its `materials.json`:
 
 | Part | What it tells |
@@ -137,7 +156,8 @@ The folder of `hovers` holds `materials.json`, and in `cuts/` and `pictures/` th
 
 - It finds no screens, gives no verdict, calls no AI and makes no page for a person.
 - It does not press, type, scroll or give the focus. A caller of `engine` can do so with its own messages.
-- `engine` gives no client of the protocol for any language, does not read the messages, does not hold the time of a page as `compare` does and is started without the setting that `compare` needs for it, does not start the app, and reaches no host that is given as an IP address of version 6. What a message changes in the engine after its start is the caller's.
+- `compare-kept` refuses a screen that changed and was kept by a version of the tool that reads other styles. A page that moves between its picture and the reading of its elements is kept with a reading that does not fit.
+- `engine` gives no client of the protocol for any language, changes no message, does not hold the time of a page as `compare` does and is started without the setting that `compare` needs for it, does not start the app, and reaches no host that is given as an IP address of version 6. What a message changes in the engine after its start is the caller's.
 - In `compare` it hovers the first pair of each pair of kinds alone, so a pair that answers the pointer in another way than the first of its kinds is missed. A screen in the build before alone has no hover.
 - It hovers the first element of each kind alone, at the middle of the element. An element that looks as the first of its kind at rest and answers the pointer in another way is missed.
 - When the page does not come back to what it was at rest after a hover ended, such as with a menu that stays open, the elements that are left on that page are not hovered.

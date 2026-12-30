@@ -37,7 +37,7 @@ A caller that tests a web app can borrow the engine of the tool: the call `engin
 
 ### Requirement: The messages pass as they are
 
-Each line of the standard input of the call SHALL be given to the engine as one message, and each message of the engine SHALL be written as one line of the standard output, in the order in which it came, without waiting for another message or for the end of the input. The call SHALL change no byte of a message and write nothing else on its standard output.
+Each line of the standard input of the call SHALL be given to the engine as one message, and each message of the engine SHALL be written as one line of the standard output, in the order in which it came, without waiting for another message or for the end of the input. The call SHALL change no byte of a message and write nothing else on its standard output. A line with the method `ScreenRenderer.keep` is a message to the tool: it is not given to the engine, the tool answers it with a line of its own, and the answers of the engine to what the tool asks for it are not written. Every other line, one that only holds that word included, is the engine's.
 
 #### Scenario: A message and its answer
 
@@ -68,6 +68,11 @@ Each line of the standard input of the call SHALL be given to the engine as one 
 
 - **WHEN** a line holds text that is no JSON, and the next line is a message
 - **THEN** the call does not end, and the message is answered
+
+#### Scenario: Messages to the tool and to the engine
+
+- **WHEN** lines keep a page, ask it to give back the text `ScreenRenderer.keep` with spaces and escapes in the line, and give the method `ScreenRenderer.other`
+- **THEN** the engine is given the second and the third byte by byte and not the first, the second is answered with the text and the third with the refusal of the engine, and the first is answered once, by the tool
 
 ### Requirement: The lent engine shows nothing to a person
 

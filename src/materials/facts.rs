@@ -3,7 +3,7 @@ use serde::Serialize;
 use crate::elements::{Named, Sides, Told};
 use crate::hover::{Pressable, Reason, Value};
 use crate::place::Place;
-use crate::request::Look;
+use crate::request::{self, Scheme};
 use crate::screen::{Builds, Reason as Unfitting, Unfit};
 use crate::words::ChangedWord;
 
@@ -29,6 +29,44 @@ pub struct Materials {
     pub hovers: Vec<Hover>,
     pub not_hovered: Vec<NotHovered<Page>>,
     pub files: Files,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Look {
+    pub name: String,
+    pub width: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub touch: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scheme: Option<Scheme>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grows: Option<u32>,
+}
+
+impl Look {
+    pub fn of_a_request(look: request::Look) -> Self {
+        Self {
+            name: look.name,
+            width: look.width,
+            height: Some(look.height),
+            touch: Some(look.touch),
+            scheme: Some(look.scheme),
+            grows: look.grows,
+        }
+    }
+
+    pub fn of_a_width(width: u32) -> Self {
+        Self {
+            name: width.to_string(),
+            width,
+            height: None,
+            touch: None,
+            scheme: None,
+            grows: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
