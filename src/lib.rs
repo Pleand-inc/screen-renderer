@@ -1,7 +1,9 @@
+mod batches;
 mod elements;
 mod engine;
 mod folder_of_a_test;
 mod hover;
+mod kept;
 mod lending;
 mod materials;
 mod page;
@@ -11,19 +13,23 @@ mod request;
 mod room;
 mod run;
 mod screen;
+mod sum;
 mod unfinished;
 mod words;
 
 use std::fmt;
 use std::fs;
 use std::io;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::thread;
 use std::time::{Duration, SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use engine::archive::{self, installed_engine};
+use kept::compared::{self, Folders};
 use materials::files::{self, Folder};
 use materials::hovers::{CountsOfOneBuild, RunOfOneBuild};
-use materials::{Counts, Run};
+use materials::{Counts, Run, Scope};
 use request::{Request, request_in, request_of_one_build_in};
 use run::{Comparing, HoveringAlone, Plan, check_the_apps};
 use unfinished::Unfinished;
@@ -47,6 +53,7 @@ pub enum Failure {
     Run(run::Failure),
     Files(files::Failure),
     Lending(lending::Failure),
+    Kept(compared::Failure),
     Clock(SystemTimeError),
     NothingCompared { address: String, reason: String },
     NothingDrawn { address: String, reason: String },
@@ -69,6 +76,7 @@ impl fmt::Display for Failure {
             Self::Run(cause) => cause.fmt(formatter),
             Self::Files(cause) => cause.fmt(formatter),
             Self::Lending(cause) => cause.fmt(formatter),
+            Self::Kept(cause) => cause.fmt(formatter),
             Self::Clock(cause) => write!(formatter, "the clock of the system is wrong: {cause}"),
             Self::NothingCompared { address, reason } => write!(
                 formatter,
@@ -112,6 +120,13 @@ pub struct Outcome {
     pub gone: usize,
     pub not_compared: usize,
     pub materials: PathBuf,
+}
+
+#[derive(Clone, Debug)]
+pub struct ComparisonOfKept {
+    pub before: PathBuf,
+    pub after: PathBuf,
+    pub out: PathBuf,
 }
 
 #[derive(Clone, Debug)]
@@ -179,14 +194,30 @@ fn request_read(
     read(&text).map_err(Failure::Request)
 }
 
+fn finished_at<Done>(
+    out: &Path,
+    work: impl FnOnce(&Unfinished) -> Result<Done, Failure>,
+) -> Result<Done, Failure> {
+    check_that_it_is_free(out)?;
+    let unfinished = Unfinished::beside(out).map_err(Failure::Unfinished)?;
+    match work(&unfinished) {
+        Ok(done) => {
+            unfinished.finish().map_err(Failure::Unfinished)?;
+            Ok(done)
+        }
+        Err(failure) => {
+            unfinished.discard().map_err(Failure::Unfinished)?;
+            Err(failure)
+        }
+    }
+}
+
 fn carried_out_in<Done>(
     out: &Path,
     (request, (without_a_sandbox, patience, room)): (Request, (bool, Duration, Option<Room>)),
     write: impl FnOnce(Plan, &Folder) -> Result<Done, Failure>,
 ) -> Result<Done, Failure> {
-    check_that_it_is_free(out)?;
-    let unfinished = Unfinished::beside(out).map_err(Failure::Unfinished)?;
-    let plan = || {
+    finished_at(out, |unfinished| {
         check_the_apps(&request).map_err(Failure::Run)?;
         let room = room.unwrap_or_else(Room::now);
         if let Some(line) = room.line_when_it_is_short() {
@@ -206,17 +237,7 @@ fn carried_out_in<Done>(
             request,
         };
         write(plan, &folder)
-    };
-    match plan() {
-        Ok(done) => {
-            unfinished.finish().map_err(Failure::Unfinished)?;
-            Ok(done)
-        }
-        Err(failure) => {
-            unfinished.discard().map_err(Failure::Unfinished)?;
-            Err(failure)
-        }
-    }
+    })
 }
 
 pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
@@ -229,6 +250,22 @@ pub fn compare(comparison: &Comparison) -> Result<Outcome, Failure> {
     let outcome = carried_out_in(&comparison.out, (request, settings), written)?;
     Ok(Outcome {
         materials: comparison.out.join(NAME_OF_THE_MATERIALS),
+        ..outcome
+    })
+}
+
+pub fn compare_kept(comparison: &ComparisonOfKept) -> Result<Outcome, Failure> {
+    let ComparisonOfKept { before, after, out } = comparison;
+    let outcome = finished_at(out, |unfinished| {
+        let folders = Folders::read(before, after).map_err(Failure::Kept)?;
+        let threads = thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+        let folder = Folder::made_at(unfinished.result(), threads).map_err(Failure::Files)?;
+        let run = folders.compared((&folder.pictures(), threads), milliseconds_now()?);
+        let run = run.map_err(Failure::Kept)?;
+        filled_with(&run, (&folder, &folders.engines()))
+    })?;
+    Ok(Outcome {
+        materials: out.join(NAME_OF_THE_MATERIALS),
         ..outcome
     })
 }
@@ -251,7 +288,7 @@ fn drawn(plan: Plan, folder: &Folder) -> Result<HoverOutcome, Failure> {
     let run = RunOfOneBuild {
         drawn: plan.carried_out(&HoveringAlone).map_err(Failure::Run)?,
         begun_at: plan.begun_at,
-        request: plan.request,
+        scope: Scope::of(plan.request),
     };
     if let Some(first) = run.first_when_none_was_drawn() {
         return Err(Failure::NothingDrawn {
@@ -278,7 +315,7 @@ fn written(plan: Plan, folder: &Folder) -> Result<Outcome, Failure> {
     let run = Run {
         compared: plan.carried_out(&Comparing).map_err(Failure::Run)?,
         begun_at: plan.begun_at,
-        request: plan.request,
+        scope: Scope::of(plan.request),
     };
     if let Some(first) = run.first_when_none_was_compared() {
         return Err(Failure::NothingCompared {
@@ -286,7 +323,11 @@ fn written(plan: Plan, folder: &Folder) -> Result<Outcome, Failure> {
             reason: first.unfit.reason.to_string(),
         });
     }
-    let materials = folder.filled(run.materials(VERSION_OF_THE_ENGINE));
+    filled_with(&run, (folder, VERSION_OF_THE_ENGINE))
+}
+
+fn filled_with(run: &Run, (folder, engine): (&Folder, &str)) -> Result<Outcome, Failure> {
+    let materials = folder.filled(run.materials(engine));
     let materials = materials.map_err(Failure::Files)?;
     let Counts {
         compared,

@@ -1,4 +1,4 @@
-mod questions;
+pub mod questions;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -32,7 +32,7 @@ const PLACE_OF_THE_WINDOW: (u32, u32) = (200, 200);
 const SAME_FOR_BOTH_BUILDS: &str =
     include_str!(concat!(env!("OUT_DIR"), "/same_for_both_builds.js"));
 
-fn calling_the_reader(call: &str) -> String {
+pub fn calling_the_reader(call: &str) -> String {
     format!("{READER}window.reader.{call}")
 }
 

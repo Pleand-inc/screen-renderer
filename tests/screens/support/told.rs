@@ -171,9 +171,9 @@ pub struct Files {
 pub struct Look {
     pub name: String,
     pub width: u32,
-    pub height: u32,
-    pub touch: bool,
-    pub scheme: String,
+    pub height: Option<u32>,
+    pub touch: Option<bool>,
+    pub scheme: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]

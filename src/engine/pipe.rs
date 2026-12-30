@@ -75,6 +75,8 @@ impl fmt::Display for Failure {
 pub enum Incoming {
     Said { engine: u32, text: Vec<u8> },
     Ended { engine: u32 },
+    Awaited { id: i64, answer: Sender<Vec<u8>> },
+    OfTheTool { text: Vec<u8> },
     Stop,
 }
 
@@ -140,36 +142,36 @@ pub struct Engine {
     child: Child,
     said: PathBuf,
     number: u32,
-    asked: u64,
+    asked: i64,
     traffic: BTreeMap<String, Traffic>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Question<Params> {
-    id: u64,
-    method: String,
-    params: Params,
+pub struct Question<Params> {
+    pub id: i64,
+    pub method: String,
+    pub params: Params,
     #[serde(skip_serializing_if = "Option::is_none")]
-    session_id: Option<String>,
+    pub session_id: Option<String>,
 }
 
 #[derive(Deserialize)]
-struct Refusal {
-    message: String,
+pub struct Refusal {
+    pub message: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Heading {
-    id: Option<u64>,
+pub struct Heading {
+    pub id: Option<i64>,
     session_id: Option<String>,
-    error: Option<Refusal>,
+    pub error: Option<Refusal>,
 }
 
 #[derive(Deserialize)]
-struct Answer<Content> {
-    result: Content,
+pub struct Answer<Content> {
+    pub result: Content,
 }
 
 #[derive(Deserialize)]
@@ -292,7 +294,12 @@ impl Line {
                 Ok(Incoming::Ended { engine }) if engine == self.engine.number => {
                     return Err(Failure::Ended);
                 }
-                Ok(Incoming::Said { .. } | Incoming::Ended { .. }) => {}
+                Ok(
+                    Incoming::Said { .. }
+                    | Incoming::Ended { .. }
+                    | Incoming::Awaited { .. }
+                    | Incoming::OfTheTool { .. },
+                ) => {}
             }
         }
     }

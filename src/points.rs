@@ -80,6 +80,12 @@ impl Size {
     }
 }
 
+pub fn width_of(bytes: &[u8]) -> Result<u32, Failure> {
+    let reader = Decoder::new(Cursor::new(bytes)).read_info();
+    let reader = reader.map_err(Failure::NotRead)?;
+    Ok(reader.info().width)
+}
+
 impl Picture {
     pub fn read(bytes: &[u8]) -> Result<Self, Failure> {
         let mut decoder = Decoder::new(Cursor::new(bytes));

@@ -3,12 +3,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use screen_renderer::{
-    Comparison, Host, HoverOutcome, Hovering, Lending, Outcome, Scale, VERSION_OF_THE_ENGINE,
-    compare, hovers, install, lend,
+    Comparison, ComparisonOfKept, Host, HoverOutcome, Hovering, Lending, Outcome, Scale,
+    VERSION_OF_THE_ENGINE, compare, compare_kept, hovers, install, lend,
 };
 
 const HOW_IT_IS_CALLED: &str = "\
 screen-renderer compare <request> --out <folder> [--no-sandbox]
+screen-renderer compare-kept <before> <after> --out <folder>
 screen-renderer hovers <request> --out <folder> [--no-sandbox]
 screen-renderer engine --reach <host>... [--scale <scale>] [--no-sandbox]
 screen-renderer install
@@ -16,10 +17,12 @@ screen-renderer --version
 
 `--reach` is given once for each host, a name or an IP address of version 4 without a port.
 `*.` before a name stands for each name under that name.
-`--scale` is 1, 2 or 3: how many pixels a page has for each CSS pixel.";
+`--scale` is 1, 2 or 3: how many pixels a page has for each CSS pixel.
+`<before>` and `<after>` are folders of screens that the message `ScreenRenderer.keep` of `engine` kept.";
 
 enum Call {
     Compare(Comparison),
+    CompareKept(ComparisonOfKept),
     Hovers(Hovering),
     Engine(Lending),
     Install,
@@ -45,6 +48,24 @@ fn comparison_in(words: &[String]) -> Option<Comparison> {
     Some(Comparison {
         without_a_sandbox,
         ..Comparison::of(request, out)
+    })
+}
+
+fn comparison_of_kept_in(words: &[String]) -> Option<ComparisonOfKept> {
+    let (mut folders, mut out) = (Vec::new(), None);
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--out" if out.is_none() => out = Some(PathBuf::from(words.next()?)),
+            _ if word.starts_with('-') => return None,
+            _ => folders.push(PathBuf::from(word)),
+        }
+    }
+    let [before, after] = <[PathBuf; 2]>::try_from(folders).ok()?;
+    Some(ComparisonOfKept {
+        before,
+        after,
+        out: out?,
     })
 }
 
@@ -81,6 +102,7 @@ fn call_in(words: &[String]) -> Option<Call> {
     let (first, rest) = words.split_first()?;
     match first.as_str() {
         "compare" => comparison_in(rest).map(Call::Compare),
+        "compare-kept" => comparison_of_kept_in(rest).map(Call::CompareKept),
         "hovers" => hovering_in(rest).map(Call::Hovers),
         "engine" => lending_in(rest).map(Call::Engine),
         "install" if rest.is_empty() => Some(Call::Install),
@@ -126,6 +148,9 @@ fn main() -> ExitCode {
     };
     let answer = match call {
         Call::Compare(comparison) => compare(&comparison).map(|outcome| Some(line_of(&outcome))),
+        Call::CompareKept(comparison) => {
+            compare_kept(&comparison).map(|outcome| Some(line_of(&outcome)))
+        }
         Call::Hovers(hovering) => {
             hovers(&hovering).map(|outcome| Some(line_of_the_hovers(&outcome)))
         }

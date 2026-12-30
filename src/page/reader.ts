@@ -534,6 +534,15 @@ window.reader ??= (() => {
     return found;
   }
 
+  function screen(names: readonly string[]) {
+    return {
+      title: document.title,
+      address: location.pathname + location.search,
+      has_one_pixel_for_each: devicePixelRatio === 1,
+      elements: elements(names),
+    };
+  }
+
   function placeOfTheLine(rects: readonly DOMRect[]) {
     const left = Math.min(...rects.map((rect) => rect.left));
     const top = Math.min(...rects.map((rect) => rect.top));
@@ -819,6 +828,7 @@ window.reader ??= (() => {
     measure,
     facts,
     elements,
+    screen,
     places: (asked: readonly WordsAsked[]) => asked.map(placesOfWords),
     pressable,
     stylesOf,

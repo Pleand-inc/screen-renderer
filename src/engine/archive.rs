@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use miniz_oxide::inflate::{DecompressError, decompress_to_vec};
 use rawzip::{CompressionMethod, ZipArchive};
-use sha2::{Digest, Sha256};
 
+use crate::sum::sum_of;
 use crate::unfinished::{self, Unfinished};
 
 pub const VERSION: &str = "159.0.8154.112";
@@ -193,15 +193,6 @@ impl Archive {
             Err(Failure::AnotherSum(sum))
         }
     }
-}
-
-fn sum_of(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest
-        .iter()
-        .flat_map(|byte| [byte >> 4, byte & 15])
-        .filter_map(|digit| char::from_digit(digit.into(), 16))
-        .collect()
 }
 
 fn unpack(bytes: &[u8], folder: &Path) -> Result<(), Failure> {

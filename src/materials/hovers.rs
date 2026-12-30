@@ -1,16 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hover::{self, Drawn, HoversOfAScreen, OfALook, Reason};
-use crate::materials::VERSION_OF_THE_FILE;
 use crate::materials::facts::{
     CutsOfAHover, Files, Hover, MaterialsOfOneBuild, NotDrawn, NotHovered, PageOfOneBuild, Shown,
     States,
 };
 use crate::materials::files::{CUTS, PICTURES};
-use crate::materials::path_of;
 use crate::materials::time::written_out;
+use crate::materials::{Scope, VERSION_OF_THE_FILE, path_of};
 use crate::place::Place;
-use crate::request::Request;
 use crate::screen::Builds;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -101,7 +99,7 @@ pub fn drawn_of(hover: &hover::Hover) -> States {
 }
 
 pub struct RunOfOneBuild {
-    pub request: Request,
+    pub scope: Scope,
     pub drawn: Vec<HoversOfAScreen>,
     pub begun_at: u64,
 }
@@ -113,7 +111,7 @@ pub struct CountsOfOneBuild {
 
 impl RunOfOneBuild {
     fn shown(&self, screen: usize) -> Shown {
-        let screen = self.request.screens.get(screen);
+        let screen = self.scope.screens.get(screen);
         Shown {
             address: screen.map_or_default(|one| one.address.clone()),
             scene: screen.map_or_default(|one| one.scene.clone()),
@@ -121,7 +119,7 @@ impl RunOfOneBuild {
     }
 
     fn name_of_the_look(&self, look: usize) -> String {
-        let look = self.request.looks.get(look);
+        let look = self.scope.looks.get(look);
         look.map_or_default(|look| look.name.clone())
     }
 
@@ -275,8 +273,8 @@ impl RunOfOneBuild {
             tool: env!("CARGO_PKG_VERSION").to_string(),
             engine: engine.to_string(),
             begun_at: written_out(self.begun_at),
-            app: self.request.after.clone(),
-            looks: self.request.looks.clone(),
+            app: self.scope.after.clone(),
+            looks: self.scope.looks.clone(),
             drawn: self.counts().drawn,
             not_compared: self.not_drawn(),
             hovers: self.hovers(),

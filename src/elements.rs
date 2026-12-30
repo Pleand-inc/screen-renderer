@@ -57,7 +57,7 @@ pub fn names_of_the_styles() -> Vec<String> {
     STYLES.iter().map(|(name, _)| (*name).to_string()).collect()
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Element {
     pub parent: Option<usize>,
     pub tag: String,
